@@ -103,6 +103,26 @@ public class NetworkGameTests {
         check(InventoryService.withdraw(player,repo,gold,BigInteger.valueOf(64))==3,"Partial withdrawal not respected");
         check(n.inventory().count(gold).equals(BigInteger.valueOf(61)),"Unreceived items deducted"); helper.succeed();
     }
+    @GameTest public void recoveryGuardAndDamagedDataRefuseEmptyRecovery(GameTestHelper helper) throws Exception {
+        var server=helper.getLevel().getServer();var repo=NetworkRepository.get(server);var n=fresh(helper);add(helper,n,Items.NETHERITE_INGOT,7);repo.changed();
+        NetworkRepository.close(server);
+        var dir=server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("projection-network");
+        var marker=dir.resolve("session-active.json");var data=dir.resolve("networks.json");String original=java.nio.file.Files.readString(data);
+        try{
+            java.nio.file.Files.writeString(marker,"simulated unclean shutdown");
+            boolean refused=false;try{NetworkRepository.get(server);}catch(IllegalStateException expected){refused=expected.getMessage().contains("unclean shutdown");}
+            check(refused,"Unclean shutdown was silently accepted");java.nio.file.Files.delete(marker);
+            java.nio.file.Files.writeString(data,"{broken json");refused=false;
+            try{NetworkRepository.get(server);}catch(IllegalStateException expected){refused=expected.getMessage().contains("damaged/incompatible");}
+            check(refused,"Damaged storage was replaced by an empty network");
+            check(java.nio.file.Files.readString(data).equals("{broken json"),"Original damaged data overwritten");
+        }finally{
+            java.nio.file.Files.deleteIfExists(marker);java.nio.file.Files.writeString(data,original);NetworkRepository.get(server);
+        }
+        var loaded=NetworkRepository.get(server).bound(n.owner());
+        check(loaded.id().equals(n.id()),"Recovery check changed UUID");
+        check(loaded.inventory().count(ItemKeys.of(new ItemStack(Items.NETHERITE_INGOT),server.registryAccess())).equals(BigInteger.valueOf(7)),"Recovery check lost items");helper.succeed();
+    }
     @GameTest public void sharedMaterialsAndCycleRollback(GameTestHelper helper) {
         var repo=NetworkRepository.get(helper.getLevel().getServer());var n=fresh(helper);add(helper,n,Items.OAK_LOG,2);
         var service=new CraftingService(helper.getLevel());

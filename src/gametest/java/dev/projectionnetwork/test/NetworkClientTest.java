@@ -15,8 +15,7 @@ public class NetworkClientTest implements FabricClientGameTest {
         context.waitFor(mc->((Long)field(mc.gui.screen(),"pending"))==0L);context.waitTick();
         context.runOnClient(mc->{var s=mc.gui.screen();float z=Math.min(1f,Math.min((s.width-12f)/242f,(s.height-8f)/350f));
             double ox=(s.width-240*z)/2+28*z,oy=(s.height-350*z)/2;
-            var e=new MouseButtonEvent(ox+x*z,oy+y*z,new MouseButtonInfo(button==0?1:3,0));boolean clicked=s.mouseClicked(e,false);s.mouseReleased(e);
-            System.out.println("UI_CLICK "+x+","+y+" accepted="+clicked+" sort="+field(s,"savedSort")+" status="+field(s,"message"));
+            var e=new MouseButtonEvent(ox+x*z,oy+y*z,new MouseButtonInfo(button==0?1:3,0));s.mouseClicked(e,false);s.mouseReleased(e);
         });context.waitTicks(10);context.waitFor(mc->((Long)field(mc.gui.screen(),"pending"))==0L);
     }
     private static Object field(Object target,String name){try{var f=target.getClass().getDeclaredField(name);f.setAccessible(true);return f.get(target);}catch(ReflectiveOperationException e){throw new AssertionError(e);}}
@@ -24,13 +23,16 @@ public class NetworkClientTest implements FabricClientGameTest {
         return context.computeOnClient(mc->{var rows=(List<?>)field(mc.gui.screen(),"rows");if(rows.isEmpty())throw new IllegalStateException("UI has no server rows");return (ItemStack)field(rows.getFirst(),"stack");});
     }
     @Override public void runTest(ClientGameTestContext context){
+        net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave savedWorld;
+        final java.util.UUID[] networkId=new java.util.UUID[1];
         try(var world=context.worldBuilder().create()){
+            savedWorld=world.getWorldSave();
             world.getConnection().waitForChunksDownload();
             world.getServer().runOnServer(server->{var player=world.getConnection().getServerPlayer();var repo=NetworkRepository.get(server);var n=repo.createOrBind(player.getUUID());
                 try(var tx=n.inventory().begin()){
                     tx.add(ItemKeys.of(new ItemStack(Items.OAK_LOG),server.registryAccess()),BigInteger.valueOf(128));
                     tx.add(ItemKeys.of(new ItemStack(Items.DIAMOND),server.registryAccess()),BigInteger.TEN.pow(30));tx.commit();}
-                repo.changed();player.getInventory().setItem(0,new ItemStack(Items.IRON_INGOT,32));player.inventoryMenu.broadcastChanges();
+                networkId[0]=n.id();repo.changed();player.getInventory().setItem(0,new ItemStack(Items.IRON_INGOT,32));player.inventoryMenu.broadcastChanges();
             });
             context.getInput().pressKey(InputConstants.KEY_N);context.waitForScreen(NetworkScreen.class);context.waitTicks(40);
             context.waitTicks(100);context.takeScreenshot("network-before-deposit");
@@ -38,21 +40,54 @@ public class NetworkClientTest implements FabricClientGameTest {
             click(context,30,307,0);
             world.getServer().runOnServer(server->{var p=world.getConnection().getServerPlayer();var stock=NetworkRepository.get(server).bound(p.getUUID()).inventory();
                 if(!stock.count(ItemKeys.of(new ItemStack(Items.IRON_INGOT),server.registryAccess())).equals(BigInteger.valueOf(32)))throw new IllegalStateException("Slot click failed to deposit 32 iron");});
-            click(context,-15,40,0);context.takeScreenshot("sort-debug");if(!first(context).is(Items.IRON_INGOT))throw new IllegalStateException("Quantity ascending did not show smallest first: "+first(context));
+            click(context,-15,40,0);if(!first(context).is(Items.IRON_INGOT))throw new IllegalStateException("Quantity ascending did not show smallest first: "+first(context));
             click(context,-15,63,0);if(!first(context).is(Items.DIAMOND))throw new IllegalStateException("Quantity descending did not show huge count first");
             context.takeScreenshot("network-quantity-descending");
             click(context,-15,40,0);context.takeScreenshot("network-name-sorting");
             // Ordinary search remains separate from the sort controls.
             context.runOnClient(mc->((net.minecraft.client.gui.components.EditBox)field(mc.gui.screen(),"search")).setValue("oak_log"));
             context.waitTicks(25);if(!first(context).is(Items.OAK_LOG))throw new IllegalStateException("ID search failed");
-            click(context,19,36,0);click(context,36,174,0);context.takeScreenshot("network-crafting-grid");
+            click(context,19,36,0);click(context,36,174,0);
+            click(context,36,174,1);
+            context.runOnClient(mc->{if(!((String[])field(mc.gui.screen(),"gridKeys"))[0].isEmpty())throw new IllegalStateException("Right click failed to clear template");});
+            click(context,36,174,0);context.takeScreenshot("network-crafting-grid");
             click(context,176,228,0);
             world.getServer().runOnServer(server->{var p=world.getConnection().getServerPlayer();var stock=NetworkRepository.get(server).bound(p.getUUID()).inventory();
                 if(!stock.count(ItemKeys.of(new ItemStack(Items.OAK_PLANKS),server.registryAccess())).equals(BigInteger.valueOf(4)))throw new IllegalStateException("3x3 UI craft did not produce four planks");
                 if(!stock.count(ItemKeys.of(new ItemStack(Items.OAK_LOG),server.registryAccess())).equals(BigInteger.valueOf(127)))throw new IllegalStateException("Craft debit incorrect");});
             context.runOnClient(mc->((net.minecraft.client.gui.components.EditBox)field(mc.gui.screen(),"search")).setValue(""));context.waitTicks(20);
             click(context,-15,133,0);context.takeScreenshot("network-recipe-browser");
+            context.runOnClient(mc->{mc.getWindow().setWindowed(1280,900);mc.options.guiScale().set(2);mc.resizeGui();});
+            context.waitTicks(30);context.takeScreenshot("network-large-window");
+            click(context,-15,40,0);click(context,-15,63,0);
             context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+            for(var dimension:List.of(net.minecraft.world.level.Level.NETHER,net.minecraft.world.level.Level.END)){
+                world.getServer().runOnServer(server->{var p=world.getConnection().getServerPlayer();p.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+                    var target=server.getLevel(dimension);if(target==null)throw new IllegalStateException("Missing vanilla dimension");
+                    p.teleportTo(target,0.5,120,0.5,java.util.Set.of(),0,0,true);
+                });
+                context.waitFor(mc->mc.level!=null&&mc.level.dimension().equals(dimension));world.getConnection().waitForChunksDownload();context.waitTicks(20);
+                context.setScreen(NetworkScreen::new);context.waitTicks(20);context.waitFor(mc->((Long)field(mc.gui.screen(),"pending"))==0L);
+                context.runOnClient(mc->{if(!field(mc.gui.screen(),"network").equals(networkId[0].toString()))throw new IllegalStateException("Dimension UI opened a different network");
+                    ((net.minecraft.client.gui.components.EditBox)field(mc.gui.screen(),"search")).setValue("oak_planks");});
+                context.waitTicks(20);if(!first(context).is(Items.OAK_PLANKS))throw new IllegalStateException("Dimension UI cannot query original stock");
+                click(context,19,36,0);click(context,-15,159,0);
+                world.getServer().runOnServer(server->{var p=world.getConnection().getServerPlayer();var n=NetworkRepository.get(server).bound(p.getUUID());
+                    int expected=dimension.equals(net.minecraft.world.level.Level.NETHER)?3:2;
+                    if(!n.inventory().count(ItemKeys.of(new ItemStack(Items.OAK_PLANKS),server.registryAccess())).equals(BigInteger.valueOf(expected)))throw new IllegalStateException("Cross dimension UI withdrawal failed");});
+                context.takeScreenshot(dimension.equals(net.minecraft.world.level.Level.NETHER)?"network-nether":"network-end");context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+            }
+        }
+        try(var reopened=savedWorld.open()){
+            reopened.getConnection().waitForChunksDownload();
+            reopened.getServer().runOnServer(server->{var p=reopened.getConnection().getServerPlayer();var n=NetworkRepository.get(server).bound(p.getUUID());
+                if(!n.id().equals(networkId[0]))throw new IllegalStateException("Normal world reopen changed network UUID");
+                if(!n.inventory().count(ItemKeys.of(new ItemStack(Items.OAK_PLANKS),server.registryAccess())).equals(BigInteger.TWO))throw new IllegalStateException("Normal reopen lost cross dimension changes");
+                if(!n.inventory().count(ItemKeys.of(new ItemStack(Items.DIAMOND),server.registryAccess())).equals(BigInteger.TEN.pow(30)))throw new IllegalStateException("Normal reopen lost huge stock");
+            });
+            context.setScreen(NetworkScreen::new);context.waitTicks(25);context.waitFor(mc->((Long)field(mc.gui.screen(),"pending"))==0L);
+            context.runOnClient(mc->{if(!field(mc.gui.screen(),"network").equals(networkId[0].toString()))throw new IllegalStateException("Reopened UI lost binding");});
+            context.takeScreenshot("network-after-reopen");context.getInput().pressKey(InputConstants.KEY_ESCAPE);
         }
     }
 }

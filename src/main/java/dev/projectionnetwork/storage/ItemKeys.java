@@ -13,6 +13,7 @@ public final class ItemKeys {
         if (stack.isEmpty()) throw new IllegalArgumentException("Cannot store an empty stack");
         var json = ItemStack.CODEC.encodeStart(registry.createSerializationContext(JsonOps.INSTANCE), stack.copyWithCount(1)).getOrThrow();
         String key = canonical(json).toString();
+        if (key.length() > 24000) throw new IllegalArgumentException("物品组件超过单项通信支持范围（24000字符），未存入；请减少书页/容器内容等组件数据");
         if (!ItemStack.isSameItemSameComponents(stack, decode(key, registry)))
             throw new IllegalArgumentException("物品数据组件无法无损保存，已拒绝存入");
         return key;

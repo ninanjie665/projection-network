@@ -28,6 +28,8 @@ public final class Protocol {
     }
     private record Session(long sequence, long tick, int requests) {}
     private static final Map<ServerPlayer, Session> SESSIONS = new WeakHashMap<>();
+    private record QueryCache(UUID network,long revision,QueryOptions options,boolean recipes,Object recipeManager,List<JsonObject> rows,BigInteger total) {}
+    private static final Map<ServerPlayer,QueryCache> QUERIES = new WeakHashMap<>();
     public static void register() {
         PayloadTypeRegistry.serverboundPlay().register(Request.TYPE, Request.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(Response.TYPE, Response.CODEC);
@@ -97,8 +99,13 @@ public final class Protocol {
             response.addProperty("message", message);
             response.addProperty("network", network.id().toString());
             response.addProperty("revision", network.inventory().revision());
-            var rows = new ArrayList<JsonObject>();
-            if (recipes) {
+            var cached=QUERIES.get(player);
+            var manager=player.level().getServer().getRecipeManager();
+            boolean reuse=cached!=null&&cached.network.equals(network.id())&&cached.revision==network.inventory().revision()
+                    &&cached.options.equals(options)&&cached.recipes==recipes&&cached.recipeManager==manager;
+            var rows = reuse?new ArrayList<>(cached.rows):new ArrayList<JsonObject>();
+            BigInteger total=reuse?cached.total:BigInteger.ZERO;
+            if (!reuse && recipes) {
                 var service = new CraftingService(player.level());
                 for (var recipe : service.recipes()) {
                     if (!options.matches(recipe.output(),recipe.id())) continue;
@@ -114,8 +121,7 @@ public final class Protocol {
                     row.addProperty("detail", recipe.id() + " | " + recipe.slots().stream().flatMap(Optional::stream).map(i -> i.items().limit(3).map(h -> h.value().getDefaultInstance().getHoverName().getString()).reduce((a,b) -> a + "/" + b).orElse("?")).reduce((a,b) -> a + ", " + b).orElse(""));
                     rows.add(row);
                 }
-            } else {
-                BigInteger total = BigInteger.ZERO;
+            } else if (!reuse) {
                 for (var entry : network.inventory().snapshot().entrySet()) {
                     total = total.add(entry.getValue());
                     var stack = ItemKeys.decode(entry.getKey(), player.registryAccess());
@@ -125,9 +131,9 @@ public final class Protocol {
                     row.addProperty("order",BuiltInRegistries.ITEM.getId(stack.getItem()));
                     row.addProperty("detail", stack.getComponentsPatch().toString()); rows.add(row);
                 }
-                response.addProperty("total", total.toString());
             }
-            rows.sort(options.comparator());
+            if(!recipes) response.addProperty("total",total.toString());
+            if(!reuse){rows.sort(options.comparator());QUERIES.put(player,new QueryCache(network.id(),network.inventory().revision(),options,recipes,manager,List.copyOf(rows),total));}
             if(!gridKeys.isEmpty()) {
                 try {
                     var output=GridCraftingService.previewOutput(player.level(),gridKeys);
@@ -135,9 +141,16 @@ public final class Protocol {
                     response.addProperty("gridOutputCount",output.getCount());
                 } catch(RuntimeException e) { response.addProperty("gridOutput","");response.addProperty("gridError",e.getMessage()); }
             }
-            int pages = Math.max(1, (rows.size() + PAGE_SIZE - 1) / PAGE_SIZE); page = Math.min(page, pages - 1);
+            // Component-heavy items use smaller pages rather than making the whole page inaccessible.
+            var starts=new ArrayList<Integer>();starts.add(0);int bytes=0,items=0;
+            for(int i=0;i<rows.size();i++){
+                int size=rows.get(i).toString().length()+1;
+                if(items>0&&(items>=PAGE_SIZE||bytes+size>180000)){starts.add(i);bytes=0;items=0;}
+                bytes+=size;items++;
+            }
+            int pages = starts.size(); page = Math.min(page, pages - 1);
             var selected = new JsonArray();
-            for (int i = page * PAGE_SIZE; i < Math.min(rows.size(), (page + 1) * PAGE_SIZE); i++) selected.add(rows.get(i));
+            for (int i = starts.get(page); i < (page+1<pages?starts.get(page+1):rows.size()); i++) selected.add(rows.get(i));
             response.add("rows", selected); response.addProperty("page", page); response.addProperty("pages", pages); response.addProperty("types", rows.size());
             if (!action.equals("query") && !action.equals("preview")) ProjectionNetwork.LOG.info("Network {} player {} action {}: {}", network.id(), player.getUUID(), action, message);
         } catch (Exception e) {
@@ -154,5 +167,4 @@ public final class Protocol {
     private static String string(JsonObject object, String field, int max) {
         var value = object.get(field).getAsString(); if (value.length() > max) throw new IllegalArgumentException("参数过长：" + field); return value;
     }
-    private static boolean matches(String id, String name, String query) { return (id + " " + name).toLowerCase(Locale.ROOT).contains(query); }
 }

@@ -50,7 +50,8 @@ public final class ProjectionNetwork implements ModInitializer {
         Protocol.register();
         ServerLifecycleEvents.SERVER_STARTED.register(NetworkRepository::get);
         ServerLifecycleEvents.BEFORE_SAVE.register((server, flush, force) -> NetworkRepository.get(server).save());
-        ServerLifecycleEvents.SERVER_STOPPING.register(NetworkRepository::close);
+        // Remove the crash guard only after vanilla has finished saving players and chunks.
+        ServerLifecycleEvents.SERVER_STOPPED.register(NetworkRepository::close);
         LOG.info("Projection Network initializing for Minecraft 26.3");
     }
 }

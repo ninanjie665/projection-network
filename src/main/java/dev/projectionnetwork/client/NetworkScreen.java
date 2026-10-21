@@ -104,6 +104,7 @@ public final class NetworkScreen extends Screen {
         if(recipes&&!craftQueue.isEmpty()){var targets=new JsonObject();craftQueue.forEach(targets::addProperty);req.add("queue",targets);}
         if(action.equals("take_batch")){var keys=new JsonArray();rows.forEach(row->keys.add(row.key));req.add("keys",keys);}
         if(extras!=null)extras.entrySet().forEach(e->req.add(e.getKey(),e.getValue()));
+        if(req.toString().length()>32700){req.remove("nameOrder");req.remove("nameMatches");}
         if(req.toString().length()>32700){message="请求的物品组件过大，请减少模板/批量项目后重试";return;}
         pending=sequence;sentAt=System.currentTimeMillis();queryDirty=false;if(!action.equals("query"))message="等待服务器确认…";
         ClientPlayNetworking.send(new Protocol.Request(req.toString()));
@@ -111,7 +112,7 @@ public final class NetworkScreen extends Screen {
     public void receive(String json){
         try{var r=JsonParser.parseString(json).getAsJsonObject();if(r.get("seq").getAsLong()!=pending)return;pending=0;
             String status=r.get("message").getAsString();if(!status.equals("已同步")||message.startsWith("正在")||message.startsWith("通信"))message=status;
-            if(r.has("error"))return;
+            if(r.has("error")||queryDirty)return;
             network=r.get("network").getAsString();page=r.get("page").getAsInt();pages=r.get("pages").getAsInt();
             stats=r.get("types").getAsString()+" 种  "+(page+1)+"/"+pages+" 页  "+(savedSort.equals("name")?"名称":"数量")+(savedDescending?"↓":"↑");
             rows.clear();for(var v:r.getAsJsonArray("rows")){var row=v.getAsJsonObject();var grid=new ArrayList<String>();

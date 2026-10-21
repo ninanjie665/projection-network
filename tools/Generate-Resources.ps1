@@ -35,10 +35,11 @@ foreach ($name in 'absorber','exporter') {
         'facing=up'=@{model="projection_network:block/$name";x=270}
         'facing=down'=@{model="projection_network:block/$name";x=90}
     }}
-    Write-Json "data/projection_network/loot_table/blocks/$name.json" @{type='minecraft:block';pools=@(@{rolls=1;condition=@{type='minecraft:survives_explosion'};entries=@(@{type='minecraft:item';name="projection_network:$name"})})}
+    Write-Json "data/projection_network/loot_table/blocks/$name.json" @{type='minecraft:block';pools=@(@{rolls=1;conditions=@(@{condition='minecraft:survives_explosion'});entries=@(@{type='minecraft:item';name="projection_network:$name"})})}
 }
 Write-Json 'data/projection_network/recipe/network_core.json' @{type='minecraft:crafting_shaped';pattern=@('IRI','DED','IRI');key=@{I='minecraft:iron_ingot';R='minecraft:redstone';D='minecraft:diamond';E='minecraft:ender_pearl'};result=@{id='projection_network:network_core'}}
 Write-Json 'data/projection_network/recipe/absorber.json' @{type='minecraft:crafting_shaped';pattern=@('III','HEH','IRI');key=@{I='minecraft:iron_ingot';H='minecraft:hopper';E='minecraft:ender_pearl';R='minecraft:redstone'};result=@{id='projection_network:absorber'}}
 Write-Json 'data/projection_network/recipe/exporter.json' @{type='minecraft:crafting_shaped';pattern=@('III','HER','IPI');key=@{I='minecraft:iron_ingot';H='minecraft:hopper';E='minecraft:ender_pearl';R='minecraft:redstone';P='minecraft:piston'};result=@{id='projection_network:exporter'}}
 Write-Json 'data/minecraft/tags/block/mineable/pickaxe.json' @{replace=$false;values=@('projection_network:absorber','projection_network:exporter')}
+
 
