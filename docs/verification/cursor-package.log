@@ -1,0 +1,19 @@
+Picked up JAVA_TOOL_OPTIONS: -Djdk.net.unixdomain.tmpdir=E:/mymod/projection-network/.tools/tmp
+
+> Configure project :
+Fabric Loom: 1.17.21
+
+> Task :compileJava
+注: 某些输入文件使用或覆盖了已过时的 API。
+注: 有关详细信息, 请使用 -Xlint:deprecation 重新编译。
+
+> Task :processResources UP-TO-DATE
+> Task :classes
+> Task :processIncludeJars UP-TO-DATE
+> Task :jar UP-TO-DATE
+> Task :sourcesJar
+
+[Incubating] Problems report is available at: file:///E:/mymod/projection-network/build/reports/problems/problems-report.html
+
+BUILD SUCCESSFUL in 2s
+5 actionable tasks: 2 executed, 3 up-to-date

@@ -37,8 +37,9 @@ Fabric API与26.3类签名通过已安装对应版本JAR、Gradle依赖和javap�
 | 持久化/授权 | storage/NetworkRepository.java | 每server一份；UUID/owner/binding；版本化JSON；原子替换、备份、异常保护 |
 | 类型与组件 | storage/ItemKeys.java | 规范化ItemStack.CODEC，数量归一为1，排序JSON键，编解码同组件验证 |
 | 玩家存取 | storage/InventoryService.java | 存活/非旁观/关闭其他菜单；36格真实堆叠容量；只交付实际数量 |
+| 鼠标交互 | storage/ContainerInteraction.java | 原版carried stack与PICKUP；物品数量/组件摘要拒绝过期点击；关闭/断连/死亡结算 |
 | 机器 | machine/MachineBlock.java / MachineEntity.java | 局部有界轮询；目标区块检查；Fabric ItemStorage事务；过滤/方向/权限 |
-| 协议 | network/Protocol.java / QueryOptions.java | 服务端归属验证、递增序号、每20tick最多10请求、分页/缓存/排序 |
+| 协议 | network/Protocol.java / QueryOptions.java | 服务端归属验证、递增序号、每20tick最多40请求、分页/缓存/排序 |
 | 客户端 | client/ProjectionClient.java / NetworkScreen.java | N键，9×6库存、3×3模板、背包、名称/数量排序；等比缩放输入 |
 | 递归合成 | crafting/CraftingService.java | 当前实际RecipeManager；材料选择/递归/循环防护/批次回滚/剩余物 |
 | 特殊配方工作台 | crafting/GridCraftingService.java | 精确3×3输入匹配、assemble、getRemainingItems；结果直接入库 |
@@ -50,7 +51,7 @@ Fabric API与26.3类签名通过已安装对应版本JAR、Gradle依赖和javap�
 
 普通存取、吸收与合成在服务端线程串行执行。账本修改按修订号原子提交；合成失败不提交。输出器先用Fabric目标事务尝试insert，按实际accepted扣网络，提交目标；外部commit抛异常时尝试恢复账本。对已验证原版容器成立，不承诺任意第三方事务实现/回调异常都能跨系统回滚。
 
-最新UI采用按需补货：InventoryService.fulfill先模拟背包容量、预留现货，再调用CraftingService.ensureAvailable/ensureGridAvailable补足实际可交付缺口。账本扣料、产物/余量、目标交付准备共享一次事务；全部目标成功后提交并更新背包。UI不暴露手动合成/预览/递归开关，数量始终为成品件数。库存搜索可包含0现货的真实配方产物，查询/查看不扣材料。
+最新UI采用按需补货：InventoryService.fulfill先模拟背包容量、预留现货，再调用CraftingService.ensureAvailable/ensureGridAvailable补足实际可交付缺口。账本扣料、产物/余量、目标交付准备共享一次事务；全部目标成功后提交并更新背包。UI不暴露手动合成/预览/递归开关和数量输入框。ContainerInteraction按鼠标手势决定一次交付件数，直接使用原版inventoryMenu的carried stack；背包拿放调用原版PICKUP，Shift存入账本。取到鼠标时也先预留现货、补齐缺口，在同一事务后更新持物。关闭包独立于请求限速，关闭、断连、停服以及死亡前会结算本界面活动持物；满包按原版掉落。库存搜索可包含0现货的真实配方产物，查询/查看不扣材料。
 
 文件保存原子替换只保证网络文件自身写入边界，不保证playerdata、区块、实体、网络JSON共同提交。新增session-active标记在异常重启时拒绝继续访问，保留数据等待完整世界恢复，**没有实现自动无损跨文件恢复**。参见RECOVERY.md。
 

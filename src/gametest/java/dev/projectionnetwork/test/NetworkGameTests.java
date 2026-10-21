@@ -19,7 +19,74 @@ import java.math.BigInteger;
 import java.util.*;
 
 public class NetworkGameTests {
+    private static void cursorClick(net.minecraft.server.level.ServerPlayer p,NetworkRepository repo,int slot,boolean right,boolean shift){
+        ContainerInteraction.validate(p,ContainerInteraction.token(p.inventoryMenu.getCarried(),p.registryAccess()));
+        ContainerInteraction.inventory(p,repo,slot,right,shift,ContainerInteraction.token(p.getInventory().getItem(slot),p.registryAccess()));
+    }
+    @GameTest public void containerCursorConservesItemsAndRejectsStaleState(GameTestHelper helper){
+        var repo=NetworkRepository.get(helper.getLevel().getServer());var p=helper.makeMockServerPlayerInLevel();var n=repo.createOrBind(p.getUUID());
+        n.inventory().restore(Map.of());for(int i=0;i<36;i++)p.getInventory().setItem(i,ItemStack.EMPTY);p.inventoryMenu.setCarried(ItemStack.EMPTY);
+        p.getInventory().setItem(0,new ItemStack(Items.IRON_INGOT,33));
+        cursorClick(p,repo,0,true,false);check(p.inventoryMenu.getCarried().getCount()==17&&p.getInventory().getItem(0).getCount()==16,"Right pickup must split rounded up");
+        cursorClick(p,repo,1,true,false);check(p.getInventory().getItem(1).getCount()==1&&p.inventoryMenu.getCarried().getCount()==16,"Right place must move one");
+        cursorClick(p,repo,0,false,false);check(p.getInventory().getItem(0).getCount()==32&&p.inventoryMenu.getCarried().isEmpty(),"Left merge did not conserve count");
+        p.getInventory().setItem(2,new ItemStack(Items.DIAMOND,2));cursorClick(p,repo,0,false,false);cursorClick(p,repo,2,false,false);
+        check(p.inventoryMenu.getCarried().is(Items.DIAMOND)&&p.getInventory().getItem(2).getCount()==32,"Vanilla swap failed");cursorClick(p,repo,0,false,false);
+        boolean rejected=false;try{ContainerInteraction.validate(p,"stale");}catch(IllegalStateException expected){rejected=true;}check(rejected,"Stale cursor accepted");
+        rejected=false;try{ContainerInteraction.inventory(p,repo,2,false,true,"stale");}catch(IllegalStateException expected){rejected=true;}check(rejected&&n.inventory().snapshot().isEmpty(),"Stale slot mutated stock");
+        cursorClick(p,repo,2,false,true);String iron=ItemKeys.of(new ItemStack(Items.IRON_INGOT),p.registryAccess());
+        check(n.inventory().count(iron).equals(BigInteger.valueOf(32)),"Shift deposit failed");
+        ContainerInteraction.network(p,repo,iron,true,false,List.of(),false);check(p.inventoryMenu.getCarried().getCount()==16,"Network right pickup not half stack");
+        ContainerInteraction.network(p,repo,"",true,false,List.of(),false);check(n.inventory().count(iron).equals(BigInteger.valueOf(17))&&p.inventoryMenu.getCarried().getCount()==15,"Network right deposit not one");
+        ContainerInteraction.network(p,repo,"",false,false,List.of(),false);
+        check(n.inventory().count(iron).equals(BigInteger.valueOf(32))&&p.inventoryMenu.getCarried().isEmpty(),"Network left deposit not full cursor");
+        ContainerInteraction.network(p,repo,iron,false,false,List.of(),false);p.doCloseContainer();
+        int total=0;for(int i=0;i<36;i++)if(p.getInventory().getItem(i).is(Items.IRON_INGOT))total+=p.getInventory().getItem(i).getCount();
+        check(total==33&&p.inventoryMenu.getCarried().isEmpty(),"Close lost cursor items");helper.succeed();
+    }
+    @GameTest public void cursorDemandCraftingRollbackAndFullInventory(GameTestHelper helper){
+        var repo=NetworkRepository.get(helper.getLevel().getServer());var p=helper.makeMockServerPlayerInLevel();var n=repo.createOrBind(p.getUUID());
+        n.inventory().restore(Map.of());for(int i=0;i<36;i++)p.getInventory().setItem(i,ItemStack.EMPTY);p.inventoryMenu.setCarried(ItemStack.EMPTY);
+        add(helper,n,Items.OAK_LOG,2);String plank=ItemKeys.of(new ItemStack(Items.OAK_PLANKS),p.registryAccess()),log=ItemKeys.of(new ItemStack(Items.OAK_LOG),p.registryAccess());
+        ContainerInteraction.network(p,repo,plank,true,false,List.of(),false);
+        check(p.inventoryMenu.getCarried().getCount()==1&&n.inventory().count(plank).equals(BigInteger.valueOf(3)),"Zero-stock right click did not craft one and retain surplus");
+        check(n.inventory().count(log).equals(BigInteger.ONE),"Demand recipe consumed extra logs");
+        var grid=new ArrayList<>(Collections.nCopies(9,""));grid.set(0,log);
+        ContainerInteraction.network(p,repo,"",false,false,grid,true);
+        check(p.inventoryMenu.getCarried().getCount()==5&&n.inventory().count(plank).equals(BigInteger.valueOf(3))&&n.inventory().count(log).signum()==0,"Result cursor merge or shortfall crafting incorrect");
+        var before=n.inventory().snapshot();boolean failed=false;try{ContainerInteraction.network(p,repo,"",false,false,grid,true);}catch(RuntimeException expected){failed=true;}
+        check(failed&&before.equals(n.inventory().snapshot())&&p.inventoryMenu.getCarried().getCount()==5,"Failure partially committed cursor or materials");
+        p.inventoryMenu.setCarried(ItemStack.EMPTY);n.inventory().restore(Map.of());add(helper,n,Items.OAK_LOG,2);
+        for(int i=0;i<36;i++)p.getInventory().setItem(i,new ItemStack(Items.COBBLESTONE,64));before=n.inventory().snapshot();
+        ContainerInteraction.network(p,repo,plank,false,true,List.of(),false);check(before.equals(n.inventory().snapshot()),"Full backpack shift craft consumed materials");
+        ContainerInteraction.network(p,repo,plank,false,false,List.of(),false);check(p.inventoryMenu.getCarried().getCount()==4,"Cursor pickup wrongly requires backpack room");
+        p.getInventory().setItem(0,new ItemStack(Items.OAK_PLANKS,63));cursorClick(p,repo,0,false,false);
+        check(p.getInventory().getItem(0).getCount()==64&&p.inventoryMenu.getCarried().getCount()==3,"Partial slot merge lost cursor overflow");helper.succeed();
+    }
     private static void check(boolean condition, String message) { if (!condition) throw new IllegalStateException(message); }
+    @GameTest public void fullBackpackCloseReturnsCursorAsWorldDrop(GameTestHelper helper){
+        var repo=NetworkRepository.get(helper.getLevel().getServer());var p=helper.makeMockServerPlayerInLevel();repo.createOrBind(p.getUUID());
+        p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);var pos=helper.absolutePos(new BlockPos(0,2,0));p.teleportTo(helper.getLevel(),pos.getX()+0.5,pos.getY(),pos.getZ()+0.5,Set.of(),0,0,true);
+        for(int i=0;i<36;i++)p.getInventory().setItem(i,new ItemStack(Items.COBBLESTONE,64));
+        var held=new ItemStack(Items.EMERALD,7);held.set(DataComponents.CUSTOM_NAME,Component.literal("cursor close regression"));p.inventoryMenu.setCarried(held.copy());
+        ContainerInteraction.validate(p,ContainerInteraction.token(held,p.registryAccess()));
+        ContainerInteraction.close(p);ContainerInteraction.close(p);
+        int dropped=helper.getLevel().getEntitiesOfClass(ItemEntity.class,p.getBoundingBox().inflate(5)).stream().map(ItemEntity::getItem)
+                .filter(s->ItemStack.isSameItemSameComponents(s,held)).mapToInt(ItemStack::getCount).sum();
+        check(dropped==7&&p.inventoryMenu.getCarried().isEmpty(),"Full backpack close count mismatch: dropped="+dropped+" carried="+p.inventoryMenu.getCarried()+"");helper.succeed();
+    }
+    @GameTest public void playerDeathSettlesActiveCursorBeforeLoot(GameTestHelper helper){
+        var repo=NetworkRepository.get(helper.getLevel().getServer());var p=helper.makeMockServerPlayerInLevel();repo.createOrBind(p.getUUID());
+        p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);var pos=helper.absolutePos(new BlockPos(0,2,0));p.teleportTo(helper.getLevel(),pos.getX()+0.5,pos.getY(),pos.getZ()+0.5,Set.of(),0,0,true);for(int i=0;i<36;i++)p.getInventory().setItem(i,ItemStack.EMPTY);
+        var held=new ItemStack(Items.EMERALD,5);held.set(DataComponents.CUSTOM_NAME,Component.literal("cursor death regression"));p.inventoryMenu.setCarried(held.copy());
+        ContainerInteraction.validate(p,ContainerInteraction.token(held,p.registryAccess()));
+        p.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());
+        p.hurtServer(helper.getLevel(),p.damageSources().genericKill(),1000);
+        int dropped=helper.getLevel().getEntitiesOfClass(ItemEntity.class,p.getBoundingBox().inflate(5)).stream().map(ItemEntity::getItem)
+                .filter(s->ItemStack.isSameItemSameComponents(s,held)).mapToInt(ItemStack::getCount).sum();
+        int retained=0;for(int i=0;i<36;i++)if(ItemStack.isSameItemSameComponents(p.getInventory().getItem(i),held))retained+=p.getInventory().getItem(i).getCount();
+        check(!p.isAlive()&&p.inventoryMenu.getCarried().isEmpty()&&dropped+retained==5,"Death count mismatch: alive="+p.isAlive()+" dropped="+dropped+" retained="+retained+" carried="+p.inventoryMenu.getCarried()+"");helper.succeed();
+    }
     private static NetworkRepository.Network fresh(GameTestHelper helper) { return NetworkRepository.get(helper.getLevel().getServer()).createOrBind(UUID.randomUUID()); }
     private static void add(GameTestHelper helper, NetworkRepository.Network network, Item item, int count) {
         try (var tx = network.inventory().begin()) { tx.add(ItemKeys.of(new ItemStack(item), helper.getLevel().registryAccess()), BigInteger.valueOf(count)); tx.commit(); }

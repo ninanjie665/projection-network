@@ -1,2 +1,2 @@
-9b87f8c42612cec198bbc20fe0612a0b74be80a7545bda72aee260f913822dd7  projection-network-1.0.0-rc.1-sources.jar
-ee33bae80dc6626f7963d249e4b52ae0e1230b84cb385a791e9a272bada527c5  projection-network-1.0.0-rc.1.jar
+90a09d03035ff65053da417c72f6242d6e6e154e3100f44f619aecb3d4a7e4a3  projection-network-1.0.0-rc.1-sources.jar
+96c7182d4400c46ac90b4923599e64cd934fcdbecf1d191cb8d149d81bcf416a  projection-network-1.0.0-rc.1.jar

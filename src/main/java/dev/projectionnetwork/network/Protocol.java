@@ -16,6 +16,11 @@ import java.util.*;
 
 public final class Protocol {
     public static final int PAGE_SIZE = 54;
+    public record Close() implements CustomPacketPayload {
+        public static final Type<Close> TYPE = new Type<>(ProjectionNetwork.id("close"));
+        public static final StreamCodec<RegistryFriendlyByteBuf,Close> CODEC=StreamCodec.unit(new Close());
+        @Override public Type<? extends CustomPacketPayload> type(){return TYPE;}
+    }
     public record Request(String json) implements CustomPacketPayload {
         public static final Type<Request> TYPE = new Type<>(ProjectionNetwork.id("request"));
         public static final StreamCodec<RegistryFriendlyByteBuf, Request> CODEC = StreamCodec.of((buf,p) -> buf.writeUtf(p.json, 32700), buf -> new Request(buf.readUtf(32700)));
@@ -32,6 +37,19 @@ public final class Protocol {
     private static final Map<ServerPlayer,QueryCache> QUERIES = new WeakHashMap<>();
     public static void register() {
         PayloadTypeRegistry.serverboundPlay().register(Request.TYPE, Request.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(Close.TYPE, Close.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(Close.TYPE,(payload,context)->{
+            var player=context.player();
+            // Close is independent of throttling/pending queries and never closes another menu.
+            ContainerInteraction.close(player);
+            if(player.containerMenu==player.inventoryMenu)player.inventoryMenu.broadcastFullState();
+        });
+        ServerPlayConnectionEvents.DISCONNECT.register((handler,server)->ContainerInteraction.close(handler.player));
+        net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DEATH.register((entity,source,damage)->{
+            if(entity instanceof ServerPlayer player)ContainerInteraction.close(player);
+            return true;
+        });
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPING.register(server->server.getPlayerList().getPlayers().forEach(ContainerInteraction::close));
         PayloadTypeRegistry.clientboundPlay().register(Response.TYPE, Response.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(Request.TYPE, (payload, context) -> handle(context.player(), payload));
     }
@@ -47,7 +65,7 @@ public final class Protocol {
             if (sequence < 1 || (previous != null && sequence <= previous.sequence)) throw new IllegalArgumentException("重复或过期请求，未执行");
             int burst = previous != null && tick - previous.tick < 20 ? previous.requests + 1 : 1;
             SESSIONS.put(player, new Session(sequence, previous != null && burst > 1 ? previous.tick : tick, burst));
-            if (burst > 10) throw new IllegalArgumentException("操作过快，请稍后重试");
+            if (burst > 40) throw new IllegalArgumentException("操作过快，请稍后重试");
             action = string(request, "action", 30);
             // Validate the complete envelope before any operation can mutate inventory.
             var options = QueryOptions.read(request);
@@ -63,12 +81,24 @@ public final class Protocol {
             String message = "已同步";
             switch (action) {
                 case "query" -> {}
+                case "click" -> {
+                    ContainerInteraction.validate(player,string(request,"cursor",80));
+                    String area=string(request,"area",16);
+                    int button=request.get("button").getAsInt();
+                    if(button!=0&&button!=1)throw new IllegalArgumentException("鼠标按键无效");
+                    boolean right=button==1,shift=request.get("shift").getAsBoolean();
+                    message=switch(area){
+                        case "inventory" -> ContainerInteraction.inventory(player,repository,request.get("slot").getAsInt(),right,shift,string(request,"slotToken",80));
+                        case "network","output" -> ContainerInteraction.network(player,repository,string(request,"key",24000),right,shift,gridKeys,area.equals("output"));
+                        default -> throw new IllegalArgumentException("点击区域无效");
+                    };
+                }
                 case "deposit", "deposit_all" -> message = "实际存入 " + InventoryService.deposit(player, repository, action.equals("deposit_all")) + " 件";
                 case "deposit_slot" -> message="实际存入 "+InventoryService.depositSlot(player,repository,request.get("slot").getAsInt(),string(request,"key",24000),Integer.parseInt(string(request,"n",6)))+" 件";
                 case "take", "take_all" -> {
                     String key = string(request, "key", 24000);
                     BigInteger wanted = action.equals("take_all") ? network.inventory().count(key) : new BigInteger(string(request, "n", 256));
-                    if(wanted.signum()==0&&action.equals("take_all"))message="库存为0；请输入所需件数并取出，系统会尝试自动合成";
+                    if(wanted.signum()==0&&action.equals("take_all"))message="库存为0；点击物品可尝试自动合成";
                     else message=InventoryService.fulfill(player,repository,List.of(new InventoryService.Delivery(key,wanted,"",List.of())));
                 }
                 case "grid_take" -> {
@@ -182,6 +212,8 @@ public final class Protocol {
             ProjectionNetwork.LOG.warn("Request {} from {} failed: {}", action, player.getUUID(), e.toString());
         }
         response.addProperty("seq", sequence);
+        // Vanilla packets arrive before this acknowledgement, including after stale-click rejection.
+        if(player.containerMenu==player.inventoryMenu)player.inventoryMenu.broadcastFullState();
         String body = response.toString();
         if (body.length() > 250000) {
             var error = new JsonObject(); error.addProperty("seq", sequence); error.addProperty("error", true); error.addProperty("message", "操作已处理，但本页物品组件太大，无法传输；请缩小搜索范围后查询实际库存"); body = error.toString();

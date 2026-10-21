@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="dev.projectionnetwork.core.LedgerTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-10-21T16:28:08.425Z" hostname="DESKTOP-GED6TRL" time="0.033">
+<testsuite name="dev.projectionnetwork.core.LedgerTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-10-21T16:53:35.115Z" hostname="DESKTOP-GED6TRL" time="0.034">
   <properties/>
-  <testcase name="underflowAndInvalidQuantitiesAreRejected()" classname="dev.projectionnetwork.core.LedgerTest" time="0.01"/>
+  <testcase name="underflowAndInvalidQuantitiesAreRejected()" classname="dev.projectionnetwork.core.LedgerTest" time="0.008"/>
   <testcase name="rollbackDoesNotConsumeOrProduce()" classname="dev.projectionnetwork.core.LedgerTest" time="0.001"/>
-  <testcase name="distinctComponentsAndManyTypesRemainSeparate()" classname="dev.projectionnetwork.core.LedgerTest" time="0.008"/>
-  <testcase name="staleTransactionsCannotDuplicateStock()" classname="dev.projectionnetwork.core.LedgerTest" time="0.002"/>
+  <testcase name="distinctComponentsAndManyTypesRemainSeparate()" classname="dev.projectionnetwork.core.LedgerTest" time="0.007"/>
+  <testcase name="staleTransactionsCannotDuplicateStock()" classname="dev.projectionnetwork.core.LedgerTest" time="0.001"/>
   <testcase name="arbitraryPrecisionSurvivesRestoreAndWithdrawal()" classname="dev.projectionnetwork.core.LedgerTest" time="0.001"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
