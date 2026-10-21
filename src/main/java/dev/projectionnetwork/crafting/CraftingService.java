@@ -1,0 +1,120 @@
+package dev.projectionnetwork.crafting;
+
+import dev.projectionnetwork.core.Ledger;
+import dev.projectionnetwork.storage.*;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.*;
+import java.math.BigInteger;
+import java.util.*;
+
+/** Uses live server recipes, including matches/assemble/remainders, inside one stock transaction. */
+public final class CraftingService {
+    public record RecipeView(String id, CraftingRecipe recipe, ItemStack output, int width, int height, List<Optional<Ingredient>> slots) {}
+    public record Result(int crafts, int output, String message) {}
+    private final ServerLevel level;
+    private final List<RecipeView> recipes = new ArrayList<>();
+    private int nodes;
+    private long deadline;
+    private String shortage = "没有可用配方";
+
+    public CraftingService(ServerLevel level) {
+        this.level = level;
+        for (var holder : level.getServer().getRecipeManager().getRecipes()) {
+            if (!(holder.value() instanceof CraftingRecipe recipe)) continue;
+            if (recipe.placementInfo().isImpossibleToPlace()) continue;
+            List<Optional<Ingredient>> slots;
+            int width, height;
+            if (recipe instanceof ShapedRecipe shaped) {
+                slots = shaped.getIngredients(); width = shaped.getWidth(); height = shaped.getHeight();
+            } else {
+                var ingredients = recipe.placementInfo().ingredients();
+                if (ingredients.isEmpty() || ingredients.size() > 9) continue;
+                width = Math.min(3, ingredients.size()); height = (ingredients.size() + width - 1) / width;
+                slots = new ArrayList<>(); ingredients.forEach(i -> slots.add(Optional.of(i)));
+                while (slots.size() < width * height) slots.add(Optional.empty());
+            }
+            if (width > 3 || height > 3) continue;
+            var example = new ArrayList<ItemStack>();
+            for (var slot : slots) example.add(slot.flatMap(i -> i.items().findFirst()).map(ItemStack::new).orElse(ItemStack.EMPTY));
+            var input = CraftingInput.of(width, height, example);
+            if (!recipe.matches(input, level)) continue;
+            var output = recipe.assemble(input);
+            if (!output.isEmpty()) recipes.add(new RecipeView(holder.id().identifier().toString(), recipe, output, width, height, slots));
+        }
+        recipes.sort(Comparator.comparing(RecipeView::id));
+    }
+    public List<RecipeView> recipes() { return List.copyOf(recipes); }
+    public Result craft(NetworkRepository repository, NetworkRepository.Network network, String id, int count, boolean recursive, boolean preview) {
+        if (count < 1 || count > 256) throw new IllegalArgumentException("每次合成次数须为 1–256；大任务请分批执行");
+        var recipe = recipes.stream().filter(r -> r.id.equals(id)).findFirst().orElseThrow(() -> new IllegalArgumentException("配方不存在、已变化或需要特殊工作台输入"));
+        nodes = 0; deadline = System.nanoTime() + 100_000_000L;
+        int completed = 0; int output = 0;
+        try (var tx = network.inventory().begin()) {
+            for (int i = 0; i < count; i++) {
+                if (!make(recipe, tx, new HashSet<>(), recursive, 0)) {
+                    return new Result(completed, output, "材料不足/无法规划：" + shortage + "；可合成 " + completed + " 次；未扣除任何材料");
+                }
+                completed++; output += recipe.output.getCount();
+            }
+            if (!preview) { tx.commit(); repository.changed(); }
+        }
+        return new Result(completed, output, (preview ? "规划可行（尚未扣除）：" : "已提交：") + completed + " 次，产物 " + output + " 件");
+    }
+    private void budget(int depth) {
+        if (++nodes > 10000 || depth > 32 || System.nanoTime() > deadline)
+            throw new IllegalStateException("合成规划达到计算保护（深度32/10000节点/100ms），未提交；请减少批量或预先制作中间材料");
+    }
+    private boolean make(RecipeView recipe, Ledger<String>.Transaction tx, Set<String> active, boolean recursive, int depth) {
+        budget(depth);
+        if (!active.add(recipe.id)) { shortage = "循环依赖 " + recipe.id; return false; }
+        var checkpoint = tx.checkpoint();
+        try {
+            if (fill(recipe, 0, new ArrayList<>(), tx, active, recursive, depth)) return true;
+            tx.rewind(checkpoint); return false;
+        } finally { active.remove(recipe.id); }
+    }
+    private boolean fill(RecipeView recipe, int slot, List<ItemStack> grid, Ledger<String>.Transaction tx, Set<String> active, boolean recursive, int depth) {
+        budget(depth);
+        if (slot == recipe.slots.size()) {
+            var input = CraftingInput.of(recipe.width, recipe.height, grid);
+            if (!recipe.recipe.matches(input, level)) { shortage = "实际材料不符合配方 " + recipe.id; return false; }
+            var result = recipe.recipe.assemble(input);
+            if (result.isEmpty()) return false;
+            tx.add(ItemKeys.of(result, level.registryAccess()), BigInteger.valueOf(result.getCount()));
+            for (var remainder : recipe.recipe.getRemainingItems(input)) {
+                if (!remainder.isEmpty()) tx.add(ItemKeys.of(remainder, level.registryAccess()), BigInteger.valueOf(remainder.getCount()));
+            }
+            return true;
+        }
+        var optional = recipe.slots.get(slot);
+        if (optional.isEmpty()) {
+            grid.add(ItemStack.EMPTY); boolean ok = fill(recipe, slot + 1, grid, tx, active, recursive, depth); grid.removeLast(); return ok;
+        }
+        var ingredient = optional.get();
+        var before = tx.checkpoint();
+        for (String key : tx.keys()) {
+            var stack = ItemKeys.decode(key, level.registryAccess());
+            if (!ingredient.test(stack)) continue;
+            tx.remove(key, BigInteger.ONE); grid.add(stack.copyWithCount(1));
+            if (fill(recipe, slot + 1, grid, tx, active, recursive, depth)) { grid.removeLast(); return true; }
+            grid.removeLast(); tx.rewind(before);
+        }
+        if (recursive) for (var candidate : recipes) {
+            if (!ingredient.test(candidate.output) || active.contains(candidate.id)) continue;
+            if (make(candidate, tx, active, true, depth + 1)) {
+                // Select the actual produced component variant, not the catalog's example.
+                for (String key : tx.keys()) {
+                    var stack = ItemKeys.decode(key, level.registryAccess());
+                    if (!ingredient.test(stack) || tx.count(key).compareTo(before.getOrDefault(key, BigInteger.ZERO)) <= 0) continue;
+                    var produced = tx.checkpoint(); tx.remove(key, BigInteger.ONE); grid.add(stack.copyWithCount(1));
+                    if (fill(recipe, slot + 1, grid, tx, active, true, depth)) { grid.removeLast(); return true; }
+                    grid.removeLast(); tx.rewind(produced);
+                }
+            }
+            tx.rewind(before);
+        }
+        shortage = ingredient.items().limit(5).map(h -> h.value().getDefaultInstance().getHoverName().getString()).reduce((a,b) -> a + "/" + b).orElse("未知材料");
+        return false;
+    }
+}

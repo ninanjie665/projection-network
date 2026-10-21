@@ -1,0 +1,124 @@
+package dev.projectionnetwork.network;
+
+import com.google.gson.*;
+import dev.projectionnetwork.ProjectionNetwork;
+import dev.projectionnetwork.crafting.CraftingService;
+import dev.projectionnetwork.storage.*;
+import net.fabricmc.fabric.api.networking.v1.*;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.server.level.ServerPlayer;
+import java.math.BigInteger;
+import java.util.*;
+
+public final class Protocol {
+    public static final int PAGE_SIZE = 12;
+    public record Request(String json) implements CustomPacketPayload {
+        public static final Type<Request> TYPE = new Type<>(ProjectionNetwork.id("request"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, Request> CODEC = StreamCodec.of((buf,p) -> buf.writeUtf(p.json, 32700), buf -> new Request(buf.readUtf(32700)));
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+    public record Response(String json) implements CustomPacketPayload {
+        public static final Type<Response> TYPE = new Type<>(ProjectionNetwork.id("response"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, Response> CODEC = StreamCodec.of((buf,p) -> buf.writeUtf(p.json, 250000), buf -> new Response(buf.readUtf(250000)));
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+    private record Session(long sequence, long tick, int requests) {}
+    private static final Map<ServerPlayer, Session> SESSIONS = new WeakHashMap<>();
+    public static void register() {
+        PayloadTypeRegistry.serverboundPlay().register(Request.TYPE, Request.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(Response.TYPE, Response.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(Request.TYPE, (payload, context) -> handle(context.player(), payload));
+    }
+    private static void handle(ServerPlayer player, Request payload) {
+        long sequence = 0;
+        String action = "invalid";
+        var response = new JsonObject();
+        try {
+            var request = JsonParser.parseString(payload.json).getAsJsonObject();
+            sequence = request.get("seq").getAsLong();
+            long tick = player.level().getGameTime();
+            var previous = SESSIONS.get(player);
+            if (sequence < 1 || (previous != null && sequence <= previous.sequence)) throw new IllegalArgumentException("重复或过期请求，未执行");
+            int burst = previous != null && tick - previous.tick < 20 ? previous.requests + 1 : 1;
+            SESSIONS.put(player, new Session(sequence, previous != null && burst > 1 ? previous.tick : tick, burst));
+            if (burst > 10) throw new IllegalArgumentException("操作过快，请稍后重试");
+            action = string(request, "action", 30);
+            var repository = NetworkRepository.get(player.level().getServer());
+            var network = repository.bound(player.getUUID());
+            String message = "已同步";
+            switch (action) {
+                case "query" -> {}
+                case "deposit", "deposit_all" -> message = "实际存入 " + InventoryService.deposit(player, repository, action.equals("deposit_all")) + " 件";
+                case "take", "take_all" -> {
+                    String key = string(request, "key", 24000);
+                    BigInteger wanted = action.equals("take_all") ? network.inventory().count(key) : new BigInteger(string(request, "n", 256));
+                    if (wanted.signum() == 0) message = "库存不足：当前数量为0";
+                    else {
+                        long actual = InventoryService.withdraw(player, repository, key, wanted);
+                        message = "实际取出 " + actual + " / 请求 " + wanted + "；背包放不下的物品仍在网络";
+                    }
+                }
+                case "take_batch" -> {
+                    var keys = request.getAsJsonArray("keys"); if (keys.size() > PAGE_SIZE) throw new IllegalArgumentException("每批最多一页");
+                    long actual = 0;
+                    for (var value : keys) { var key = value.getAsString(); var count = network.inventory().count(key); if (count.signum() > 0) actual += InventoryService.withdraw(player, repository, key, count); }
+                    message = "批量实际取出 " + actual + " 件；其余留在网络";
+                }
+                case "craft", "preview" -> {
+                    var service = new CraftingService(player.level());
+                    var result = service.craft(repository, network, string(request, "key", 256), Integer.parseInt(string(request, "n", 6)), request.get("recursive").getAsBoolean(), action.equals("preview"));
+                    message = result.message();
+                }
+                default -> throw new IllegalArgumentException("未知操作");
+            }
+            response.addProperty("message", message);
+            response.addProperty("network", network.id().toString());
+            response.addProperty("revision", network.inventory().revision());
+            String query = string(request, "q", 100).toLowerCase(Locale.ROOT);
+            int page = Math.max(0, Math.min(100000000, request.get("page").getAsInt()));
+            boolean recipes = request.get("recipes").getAsBoolean();
+            var rows = new ArrayList<JsonObject>();
+            if (recipes) {
+                var service = new CraftingService(player.level());
+                for (var recipe : service.recipes()) {
+                    if (!matches(recipe.id(), recipe.output().getHoverName().getString(), query)) continue;
+                    var row = new JsonObject(); row.addProperty("key", recipe.id()); row.addProperty("item", ItemKeys.of(recipe.output(), player.registryAccess()));
+                    row.addProperty("name", recipe.output().getHoverName().getString()); row.addProperty("count", recipe.output().getCount());
+                    row.addProperty("detail", recipe.id() + " | " + recipe.slots().stream().flatMap(Optional::stream).map(i -> i.items().limit(3).map(h -> h.value().getDefaultInstance().getHoverName().getString()).reduce((a,b) -> a + "/" + b).orElse("?")).reduce((a,b) -> a + ", " + b).orElse(""));
+                    rows.add(row);
+                }
+            } else {
+                BigInteger total = BigInteger.ZERO;
+                for (var entry : network.inventory().snapshot().entrySet()) {
+                    total = total.add(entry.getValue());
+                    var stack = ItemKeys.decode(entry.getKey(), player.registryAccess());
+                    if (!matches(entry.getKey(), stack.getHoverName().getString(), query)) continue;
+                    var row = new JsonObject(); row.addProperty("key", entry.getKey()); row.addProperty("item", entry.getKey());
+                    row.addProperty("name", stack.getHoverName().getString()); row.addProperty("count", entry.getValue().toString());
+                    row.addProperty("detail", stack.getComponentsPatch().toString()); rows.add(row);
+                }
+                rows.sort(Comparator.comparing(r -> r.get("key").getAsString())); response.addProperty("total", total.toString());
+            }
+            int pages = Math.max(1, (rows.size() + PAGE_SIZE - 1) / PAGE_SIZE); page = Math.min(page, pages - 1);
+            var selected = new JsonArray();
+            for (int i = page * PAGE_SIZE; i < Math.min(rows.size(), (page + 1) * PAGE_SIZE); i++) selected.add(rows.get(i));
+            response.add("rows", selected); response.addProperty("page", page); response.addProperty("pages", pages); response.addProperty("types", rows.size());
+            if (!action.equals("query") && !action.equals("preview")) ProjectionNetwork.LOG.info("Network {} player {} action {}: {}", network.id(), player.getUUID(), action, message);
+        } catch (Exception e) {
+            response = new JsonObject(); response.addProperty("message", "操作失败：" + e.getMessage()); response.addProperty("error", true);
+            ProjectionNetwork.LOG.warn("Request {} from {} failed: {}", action, player.getUUID(), e.toString());
+        }
+        response.addProperty("seq", sequence);
+        String body = response.toString();
+        if (body.length() > 250000) {
+            var error = new JsonObject(); error.addProperty("seq", sequence); error.addProperty("error", true); error.addProperty("message", "操作已处理，但本页物品组件太大，无法传输；请缩小搜索范围后查询实际库存"); body = error.toString();
+        }
+        ServerPlayNetworking.send(player, new Response(body));
+    }
+    private static String string(JsonObject object, String field, int max) {
+        var value = object.get(field).getAsString(); if (value.length() > max) throw new IllegalArgumentException("参数过长：" + field); return value;
+    }
+    private static boolean matches(String id, String name, String query) { return (id + " " + name).toLowerCase(Locale.ROOT).contains(query); }
+}

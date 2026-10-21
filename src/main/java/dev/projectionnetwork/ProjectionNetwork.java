@@ -1,0 +1,56 @@
+package dev.projectionnetwork;
+
+import dev.projectionnetwork.machine.*;
+import dev.projectionnetwork.network.Protocol;
+import dev.projectionnetwork.storage.NetworkRepository;
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.*;
+import net.minecraft.resources.*;
+import net.minecraft.world.*;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.*;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.network.chat.Component;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+public final class ProjectionNetwork implements ModInitializer {
+    public static final String ID = "projection_network";
+    public static final Logger LOG = LoggerFactory.getLogger(ID);
+    public static final Item CORE = Registry.register(BuiltInRegistries.ITEM, id("network_core"), new Item(itemProperties("network_core").stacksTo(1)) {
+        @Override public InteractionResult use(Level level, Player player, InteractionHand hand) {
+            if (!level.isClientSide()) {
+                var repository = NetworkRepository.get(level.getServer());
+                var network = repository.createOrBind(player.getUUID());
+                player.sendSystemMessage(Component.literal("网络已绑定：" + network.id() + "；按 N 打开仓库"));
+                LOG.info("Player {} bound network {}", player.getUUID(), network.id());
+            }
+            return InteractionResult.SUCCESS;
+        }
+    });
+    public static final MachineBlock ABSORBER = registerMachine("absorber", false);
+    public static final MachineBlock EXPORTER = registerMachine("exporter", true);
+    public static final BlockEntityType<MachineEntity> MACHINE_TYPE = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, id("machine"),
+            FabricBlockEntityTypeBuilder.create(MachineEntity::new, ABSORBER, EXPORTER).build());
+    public static Identifier id(String path) { return Identifier.fromNamespaceAndPath(ID, path); }
+    private static Item.Properties itemProperties(String name) { return new Item.Properties().setId(ResourceKey.create(Registries.ITEM, id(name))); }
+    private static MachineBlock registerMachine(String name, boolean exporter) {
+        var block = new MachineBlock(BlockBehaviour.Properties.of().strength(3.0f).setId(ResourceKey.create(Registries.BLOCK, id(name))), exporter);
+        Registry.register(BuiltInRegistries.BLOCK, id(name), block);
+        Registry.register(BuiltInRegistries.ITEM, id(name), new BlockItem(block, itemProperties(name).useBlockDescriptionPrefix()));
+        return block;
+    }
+    @Override public void onInitialize() {
+        Protocol.register();
+        ServerLifecycleEvents.SERVER_STARTED.register(NetworkRepository::get);
+        ServerLifecycleEvents.BEFORE_SAVE.register((server, flush, force) -> NetworkRepository.get(server).save());
+        ServerLifecycleEvents.SERVER_STOPPING.register(NetworkRepository::close);
+        LOG.info("Projection Network initializing for Minecraft 26.3");
+    }
+}
