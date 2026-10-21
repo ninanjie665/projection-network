@@ -25,7 +25,7 @@ foreach ($name in 'network_core','absorber','exporter') {
     Write-Json "assets/projection_network/items/$name.json" @{model=@{type='minecraft:model';model="projection_network:$model"}}
 }
 foreach ($name in 'absorber','exporter') {
-    $texture = if ($name -eq 'absorber') {'minecraft:block/lodestone_side'} else {'minecraft:block/crafter_side'}
+    $texture = if ($name -eq 'absorber') {'minecraft:block/lodestone_side'} else {'minecraft:block/crafter_east'}
     Write-Json "assets/projection_network/models/block/$name.json" @{parent='minecraft:block/orientable';textures=@{top='minecraft:block/lodestone_top';front='minecraft:block/observer_front';side=$texture}}
     Write-Json "assets/projection_network/blockstates/$name.json" @{variants=@{
         'facing=north'=@{model="projection_network:block/$name"}
@@ -41,3 +41,4 @@ Write-Json 'data/projection_network/recipe/network_core.json' @{type='minecraft:
 Write-Json 'data/projection_network/recipe/absorber.json' @{type='minecraft:crafting_shaped';pattern=@('III','HEH','IRI');key=@{I='minecraft:iron_ingot';H='minecraft:hopper';E='minecraft:ender_pearl';R='minecraft:redstone'};result=@{id='projection_network:absorber'}}
 Write-Json 'data/projection_network/recipe/exporter.json' @{type='minecraft:crafting_shaped';pattern=@('III','HER','IPI');key=@{I='minecraft:iron_ingot';H='minecraft:hopper';E='minecraft:ender_pearl';R='minecraft:redstone';P='minecraft:piston'};result=@{id='projection_network:exporter'}}
 Write-Json 'data/minecraft/tags/block/mineable/pickaxe.json' @{replace=$false;values=@('projection_network:absorber','projection_network:exporter')}
+

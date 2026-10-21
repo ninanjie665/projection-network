@@ -103,6 +103,28 @@ public class NetworkGameTests {
         check(InventoryService.withdraw(player,repo,gold,BigInteger.valueOf(64))==3,"Partial withdrawal not respected");
         check(n.inventory().count(gold).equals(BigInteger.valueOf(61)),"Unreceived items deducted"); helper.succeed();
     }
+    @GameTest public void sharedMaterialsAndCycleRollback(GameTestHelper helper) {
+        var repo=NetworkRepository.get(helper.getLevel().getServer());var n=fresh(helper);add(helper,n,Items.OAK_LOG,2);
+        var service=new CraftingService(helper.getLevel());
+        String table=service.recipes().stream().filter(r->r.output().is(Items.CRAFTING_TABLE)).findFirst().orElseThrow().id();
+        String sticks=service.recipes().stream().filter(r->r.output().is(Items.STICK)&&r.output().getCount()==4).findFirst().orElseThrow().id();
+        var jobs=new LinkedHashMap<String,Integer>();jobs.put(table,1);jobs.put(sticks,2);
+        var result=service.craftMany(repo,n,jobs,true,false);check(result.crafts()==3,"Shared intermediate planning failed: "+result.message());
+        check(n.inventory().count(ItemKeys.of(new ItemStack(Items.CRAFTING_TABLE),helper.getLevel().registryAccess())).equals(BigInteger.ONE),"Table missing");
+        check(n.inventory().count(ItemKeys.of(new ItemStack(Items.STICK),helper.getLevel().registryAccess())).equals(BigInteger.valueOf(8)),"Shared planks not used correctly");
+        var empty=fresh(helper);String iron=service.recipes().stream().filter(r->r.output().is(Items.IRON_BLOCK)).findFirst().orElseThrow().id();
+        try {service.craft(repo,empty,iron,1,true,false);}catch(IllegalStateException expected){check(expected.getMessage().contains("计算保护"),"Unexpected planner failure");}
+        check(empty.inventory().snapshot().isEmpty(),"Compression cycle created items");helper.succeed();
+    }
+    @GameTest public void slotDepositsValidateExpectedComponents(GameTestHelper helper) {
+        var repo=NetworkRepository.get(helper.getLevel().getServer());var player=helper.makeMockServerPlayerInLevel();var n=repo.createOrBind(player.getUUID());
+        var stack=new ItemStack(Items.EMERALD,20);String key=ItemKeys.of(stack,player.registryAccess());player.getInventory().setItem(9,stack);
+        check(InventoryService.depositSlot(player,repo,9,key,1)==1,"Right click deposit moved wrong count");
+        check(player.getInventory().getItem(9).getCount()==19,"Player count incorrect");
+        String wrong=ItemKeys.of(new ItemStack(Items.DIAMOND),player.registryAccess());boolean denied=false;
+        try{InventoryService.depositSlot(player,repo,9,wrong,19);}catch(IllegalStateException expected){denied=true;}check(denied,"Stale client slot was accepted");
+        check(n.inventory().count(key).equals(BigInteger.ONE),"Failed slot validation mutated storage");helper.succeed();
+    }
     @GameTest(maxTicks=100,padding=8) public void exporterToBarrelAndHopper(GameTestHelper helper) {
         var level=helper.getLevel(); var n=fresh(helper); add(helper,n,Items.EMERALD,64);
         var pos=helper.absolutePos(new BlockPos(1,2,1));

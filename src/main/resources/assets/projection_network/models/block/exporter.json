@@ -3,6 +3,6 @@
   "textures": {
     "front": "minecraft:block/observer_front",
     "top": "minecraft:block/lodestone_top",
-    "side": "minecraft:block/crafter_side"
+    "side": "minecraft:block/crafter_east"
   }
 }
