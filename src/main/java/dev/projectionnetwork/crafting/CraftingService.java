@@ -45,6 +45,51 @@ public final class CraftingService {
         recipes.sort(Comparator.comparing(RecipeView::id));
     }
     public List<RecipeView> recipes() { return List.copyOf(recipes); }
+    /** Fill a requested stock shortfall inside the caller's delivery transaction. */
+    public void ensureAvailable(Ledger<String>.Transaction tx,String key,BigInteger wanted,String preferredRecipe) {
+        nodes=0;deadline=System.nanoTime()+100_000_000L;
+        ensure(tx,key,wanted,preferredRecipe);
+    }
+    private void ensure(Ledger<String>.Transaction tx,String key,BigInteger wanted,String preferredRecipe) {
+        if(tx.count(key).compareTo(wanted)>=0)return;
+        var target=ItemKeys.decode(key,level.registryAccess());
+        var candidates=recipes.stream().filter(r->ItemStack.isSameItemSameComponents(r.output,target))
+            .filter(r->preferredRecipe.isEmpty()||r.id.equals(preferredRecipe)).toList();
+        if(candidates.isEmpty())throw new IllegalArgumentException("库存不足，且没有可自动合成此组件类型的工作台配方："+target.getHoverName().getString());
+        int crafts=0;
+        while(tx.count(key).compareTo(wanted)<0){
+            if(++crafts>256)throw new IllegalArgumentException("本次缺口需要超过256次合成，请减少取出数量；未扣除材料");
+            boolean made=false;
+            for(var candidate:candidates){
+                var before=tx.checkpoint();var count=tx.count(key);
+                if(make(candidate,tx,new HashSet<>(),true,0)&&tx.count(key).compareTo(count)>0){made=true;break;}
+                tx.rewind(before);
+            }
+            if(!made)throw new IllegalArgumentException("材料不足，无法补齐 "+target.getHoverName().getString()+"，缺少 "+wanted.subtract(tx.count(key))+" 件；材料："+shortage+"；未扣除材料");
+        }
+    }
+    /** Exact manual grid handles component-dependent special recipes; output is still authoritative. */
+    public void ensureGridAvailable(Ledger<String>.Transaction tx,List<String> keys,String outputKey,BigInteger wanted) {
+        nodes=0;deadline=System.nanoTime()+100_000_000L;
+        if(keys.size()!=9)throw new IllegalArgumentException("工作台需要9格");
+        var grid=keys.stream().map(k->k.isEmpty()?ItemStack.EMPTY:ItemKeys.decode(k,level.registryAccess()).copyWithCount(1)).toList();
+        var input=CraftingInput.of(3,3,grid);
+        var holder=level.getServer().getRecipeManager().getRecipeFor(RecipeType.CRAFTING,input,level)
+            .orElseThrow(()->new IllegalArgumentException("当前排列没有匹配配方"));
+        var recipe=holder.value();int crafts=0;
+        while(tx.count(outputKey).compareTo(wanted)<0){
+            budget(0);if(++crafts>256)throw new IllegalArgumentException("本次缺口需要超过256次合成，请减少取出数量");
+            for(String ingredient:keys)if(!ingredient.isEmpty()){
+                ensure(tx,ingredient,BigInteger.ONE,"");
+                if(!tx.remove(ingredient,BigInteger.ONE))throw new IllegalStateException("材料预留失败");
+            }
+            if(!recipe.matches(input,level))throw new IllegalArgumentException("工作台配方已改变");
+            var result=recipe.assemble(input);
+            if(result.isEmpty()||!ItemKeys.of(result,level.registryAccess()).equals(outputKey))throw new IllegalArgumentException("产物组件已变化");
+            tx.add(outputKey,BigInteger.valueOf(result.getCount()));
+            for(var remainder:recipe.getRemainingItems(input))if(!remainder.isEmpty())tx.add(ItemKeys.of(remainder,level.registryAccess()),BigInteger.valueOf(remainder.getCount()));
+        }
+    }
     public Result craft(NetworkRepository repository, NetworkRepository.Network network, String id, int count, boolean recursive, boolean preview) {
         return craftMany(repository,network,Map.of(id,count),recursive,preview);
     }

@@ -24,16 +24,16 @@ public final class NetworkScreen extends Screen {
     private final List<Row> rows=new ArrayList<>();
     private final List<Button> actions=new ArrayList<>();
     private final Map<Button,String> tips=new LinkedHashMap<>();
-    private final Map<String,Integer> craftQueue=new LinkedHashMap<>();
+    private final Map<String,BigInteger> craftQueue=new LinkedHashMap<>();
     private final String[] gridKeys={"","","","","","","","",""};
     private final ItemStack[] gridStacks=new ItemStack[9];
     private final List<Integer> nameOrder=new ArrayList<>();
     private final Map<Integer,String> localNames=new HashMap<>();
     private EditBox search,quantity;
-    private Button sortButton,directionButton,modeButton,recursiveButton;
+    private Button sortButton,directionButton,modeButton;
     private String selected="",template="",message="正在连接服务器…",network="未绑定",stats="";
     private ItemStack output=ItemStack.EMPTY;
-    private boolean recipes,recursive=true,queryDirty;
+    private boolean recipes,queryDirty;
     private int page,pages=1,ticks,debounce;
     private long pending,sentAt;
     private float scale=1,originX,originY;
@@ -47,7 +47,7 @@ public final class NetworkScreen extends Screen {
         search=addRenderableWidget(new EditBox(font,72,8,130,16,Component.literal("搜索名称或ID")));
         search.setMaxLength(100);search.setValue(q);search.setHint(Component.literal("输入以搜索…"));
         search.setResponder(value->{page=0;debounce=6;queryDirty=true;});
-        quantity=addRenderableWidget(new EditBox(font,157,180,44,16,Component.literal("取出件数或合成次数")));
+        quantity=addRenderableWidget(new EditBox(font,157,180,44,16,Component.literal("取出件数")));
         quantity.setMaxLength(256);quantity.setValue(n);
         button("存",-26,8,23,20,()->send("deposit_all"),"存入背包（36格，不含装备）");
         sortButton=button(sortLabel(),-26,31,23,20,()->{savedSort=savedSort.equals("name")?"count":"name";sortButton.setMessage(Component.literal(sortLabel()));changedQuery();},"切换按名称 / 数量排序（全仓库排序后分页）");
@@ -55,15 +55,12 @@ public final class NetworkScreen extends Screen {
         button("▲",-26,77,23,20,()->page(-1),"上一页；也可在仓库滚动滚轮");
         button("▼",-26,100,23,20,()->page(1),"下一页");
         modeButton=button(recipes?"库":"配",-26,123,23,20,()->{recipes=!recipes;selected="";rows.clear();modeButton.setMessage(Component.literal(recipes?"库":"配"));changedQuery();},"切换库存 / 原版工作台配方");
-        button("取",-26,150,23,20,()->send("take"),"取出选中物品：数量由右侧数量框指定");
+        button("取",-26,150,23,20,()->send(craftQueue.isEmpty()?"take":"take_queue"),"按数量取出选中物品或队列；库存不足时自动尝试合成");
         button("全",-26,173,23,20,()->send("take_all"),"取出选中物品全部；背包装不下的留在网络");
         button("批",-26,196,23,20,()->send("take_batch"),"批量取出当前页；背包装不下的留在网络");
-        button("+",-26,223,23,20,this::queue,"把选中配方和次数加入共享材料队列");
-        button("−",-26,246,23,20,()->{craftQueue.clear();message="合成队列已清空";},"清空合成队列");
+        button("+",-26,223,23,20,this::queue,"把选中物品和件数加入取出队列；点击取提交");
+        button("−",-26,246,23,20,()->{craftQueue.clear();message="取出队列已清空";},"清空取出队列");
         button("清空",88,166,34,16,()->{setGrid(Collections.nCopies(9,""));selected="";queryDirty=true;},"清空合成模板，不消耗物品");
-        button("预览",157,201,44,17,()->send(recipes?"preview":"grid_preview"),"规划材料和检查缺口，不消耗材料");
-        button("合成",157,220,44,17,()->send(recipes?"craft":"grid_craft"),"执行指定次数；结果直接存入网络");
-        recursiveButton=button(recursive?"递归开":"递归关",88,220,60,17,()->{recursive=!recursive;recursiveButton.setMessage(Component.literal(recursive?"递归开":"递归关"));},"配方模式递归补齐中间材料；手动模板模式使用现有材料");
         if(localNames.isEmpty()){
             for(var item:BuiltInRegistries.ITEM)localNames.put(BuiltInRegistries.ITEM.getId(item),item.getDefaultInstance().getHoverName().getString());
             nameOrder.addAll(localNames.keySet());var collator=Collator.getInstance(Locale.SIMPLIFIED_CHINESE);
@@ -79,11 +76,11 @@ public final class NetworkScreen extends Screen {
     private void changedQuery(){page=0;queryDirty=true;debounce=0;}
     private void page(int delta){page=Math.clamp(page+delta,0,pages-1);queryDirty=true;}
     private void queue(){
-        if(!recipes||selected.isEmpty()){message="请在配方模式选择目标";return;}
-        try{int n=Integer.parseInt(quantity.getValue()),total=Math.addExact(craftQueue.getOrDefault(selected,0),n);
-            if(n<1||total>256||(!craftQueue.containsKey(selected)&&craftQueue.size()>=32))throw new IllegalArgumentException();
-            craftQueue.put(selected,total);message="队列："+craftQueue.size()+" 个目标（预览/合成处理整个队列）";
-        }catch(RuntimeException e){message="每个目标1–256次，最多32个目标";}
+        if(selected.isEmpty()){message="请先选择要取出的物品";return;}
+        try{var n=new BigInteger(quantity.getValue());var total=craftQueue.getOrDefault(selected,BigInteger.ZERO).add(n);
+            if(n.signum()<=0||total.toString().length()>256||(!craftQueue.containsKey(selected)&&craftQueue.size()>=32))throw new IllegalArgumentException();
+            craftQueue.put(selected,total);message="取出队列："+craftQueue.size()+" 个目标；点击左侧取执行，材料不足整批不提交";
+        }catch(RuntimeException e){message="请输入正整数，取出队列最多32个目标";}
     }
     private void setGrid(List<String> keys){
         for(int i=0;i<9;i++){gridKeys[i]=keys.get(i);gridStacks[i]=keys.get(i).isEmpty()?ItemStack.EMPTY:ItemKeys.decode(keys.get(i),minecraft.level.registryAccess());}output=ItemStack.EMPTY;
@@ -92,16 +89,15 @@ public final class NetworkScreen extends Screen {
     private void send(String action,JsonObject extras){
         if(pending!=0){message="请等待服务器确认当前操作";return;}
         if(!ClientPlayNetworking.canSend(Protocol.Request.TYPE)){message="通信失败：服务器未安装匹配模组";return;}
-        if(recipes&&Set.of("take","take_all","take_batch").contains(action)){message="请切回库存模式取出";return;}
-        if(Set.of("take","take_all","craft","preview").contains(action)&&selected.isEmpty()&&(!recipes||craftQueue.isEmpty())){message="请先选择物品或配方";return;}
+        if(Set.of("take","take_all").contains(action)&&selected.isEmpty()){message="请先选择要取出的物品";return;}
         var req=new JsonObject();req.addProperty("seq",++sequence);req.addProperty("action",action);
-        req.addProperty("q",search.getValue());req.addProperty("page",page);req.addProperty("recipes",recipes);req.addProperty("recursive",recursive);
+        req.addProperty("q",search.getValue());req.addProperty("page",page);req.addProperty("recipes",recipes);
         req.addProperty("key",selected);req.addProperty("n",quantity.getValue());req.addProperty("sort",savedSort);req.addProperty("descending",savedDescending);
         var order=new JsonArray();if(savedSort.equals("name"))nameOrder.forEach(order::add);req.add("nameOrder",order);
         var matches=new JsonArray();String q=search.getValue().strip().toLowerCase(Locale.ROOT);
         if(!q.isEmpty())localNames.forEach((id,name)->{if(name.toLowerCase(Locale.ROOT).contains(q))matches.add(id);});req.add("nameMatches",matches);
         var grid=new JsonArray();for(String key:gridKeys)grid.add(key);req.add("grid",grid);
-        if(recipes&&!craftQueue.isEmpty()){var targets=new JsonObject();craftQueue.forEach(targets::addProperty);req.add("queue",targets);}
+        if(action.equals("take_queue")){var targets=new JsonObject();craftQueue.forEach(targets::addProperty);req.add("queue",targets);}
         if(action.equals("take_batch")){var keys=new JsonArray();rows.forEach(row->keys.add(row.key));req.add("keys",keys);}
         if(extras!=null)extras.entrySet().forEach(e->req.add(e.getKey(),e.getValue()));
         if(req.toString().length()>32700){req.remove("nameOrder");req.remove("nameMatches");}
@@ -133,13 +129,13 @@ public final class NetworkScreen extends Screen {
         double x=lx(e.x()),y=ly(e.y());if(super.mouseClicked(local(e),twice))return true;if(pending!=0)return false;if(e.button()!=1&&e.button()!=3)return false;
         if(in(x,y,10,27,180,120)){int i=(int)(y-27)/20*9+(int)(x-10)/20;
             if(i<rows.size()){var row=rows.get(i);selected=row.key;
-                if(recipes){setGrid(row.grid);queryDirty=true;message="已选择配方，预览可检查递归材料";}
+                if(recipes){setGrid(row.grid);queryDirty=true;message="已选择目标；点击取出，缺少的成品会尝试自动合成";}
                 else{template=row.key;message=row.stack.getHoverName().getString()+" × "+row.count+"；左侧取出 / 点击合成格设置模板";}
-                if(e.button()==3&&!recipes)send("take");}return true;}
+                if(e.button()==3)send("take");}return true;}
         if(in(x,y,28,166,54,54)){int i=(int)(y-166)/18*3+(int)(x-28)/18;
             gridKeys[i]=e.button()==3?"":template;gridStacks[i]=gridKeys[i].isEmpty()?ItemStack.EMPTY:ItemKeys.decode(gridKeys[i],minecraft.level.registryAccess());
             recipes=false;modeButton.setMessage(Component.literal("配"));selected="";rows.clear();output=ItemStack.EMPTY;queryDirty=true;message="合成模板：左键放入选中物品，右键清空；材料取自网络";return true;}
-        if(in(x,y,119,185,28,28)){send(recipes?"craft":"grid_craft");return true;}
+        if(in(x,y,119,185,28,28)){send(recipes?"take":"grid_take");return true;}
         int slot=-1;if(in(x,y,24,242,162,54))slot=9+(int)(y-242)/18*9+(int)(x-24)/18;else if(in(x,y,24,300,162,18))slot=(int)(x-24)/18;
         if(slot>=0){var stack=minecraft.player.getInventory().getItem(slot);if(!stack.isEmpty()){var extra=new JsonObject();extra.addProperty("slot",slot);extra.addProperty("key",ItemKeys.of(stack,minecraft.level.registryAccess()));extra.addProperty("n",e.button()==3?1:stack.getCount());send("deposit_slot",extra);}return true;}
         if(in(x,y,194,27,9,120)){page=Math.clamp((int)((y-27)*pages/120),0,pages-1);queryDirty=true;return true;}return false;
@@ -161,18 +157,18 @@ public final class NetworkScreen extends Screen {
     @Override public void extractRenderState(GuiGraphicsExtractor g,int mouseX,int mouseY,float delta){
         g.fill(0,0,width,height,0xA0101010);double mx=lx(mouseX),my=ly(mouseY);List<Component> tooltip=null;
         g.pose().pushMatrix();g.pose().translate(originX,originY).scale(scale);g.fill(-2,-2,PANEL_WIDTH+2,PANEL_HEIGHT+2,0xFF181818);bevel(g,0,0,PANEL_WIDTH,PANEL_HEIGHT,false);
-        g.text(font,recipes?"原版配方":"投影网络",10,11,0xFF404040,false);
+        g.text(font,recipes?"物品目录":"投影网络",10,11,0xFF404040,false);
         for(int i=0;i<Protocol.PAGE_SIZE;i++){int x=10+i%9*20,y=27+i/9*20;bevel(g,x,y,20,20,true);
             if(i<rows.size()){var row=rows.get(i);if(row.key.equals(selected))g.fill(x+1,y+1,x+19,y+19,0xFFB6C8E5);item(g,row.stack,x+2,y+2,row.count);
-                if(in(mx,my,x,y,20,20)){g.fill(x+1,y+1,x+19,y+19,0x40FFFFFF);tooltip=new ArrayList<>(Screen.getTooltipFromItem(minecraft,row.stack));tooltip.add(Component.literal((recipes?"每次产出：":"库存数量：")+row.count));tooltip.add(Component.literal(row.detail));}}}
+                if(in(mx,my,x,y,20,20)){g.fill(x+1,y+1,x+19,y+19,0x40FFFFFF);tooltip=new ArrayList<>(Screen.getTooltipFromItem(minecraft,row.stack));tooltip.add(Component.literal("库存数量："+row.count));tooltip.add(Component.literal(row.detail));}}}
         bevel(g,194,27,9,120,true);int thumb=pages<=1?116:Math.max(8,116/pages),ty=29+(pages<=1?0:page*(116-thumb)/(pages-1));bevel(g,196,ty,5,thumb,false);
         g.text(font,font.plainSubstrByWidth(stats,194),10,150,0xFF404040,false);
         for(int i=0;i<9;i++){int x=28+i%3*18,y=166+i/3*18;bevel(g,x,y,18,18,true);item(g,gridStacks[i],x+1,y+1,null);
             if(in(mx,my,x,y,18,18))tooltip=List.of(Component.literal(gridStacks[i].isEmpty()?"合成模板：点击设置；右键清空":gridStacks[i].getHoverName().getString()+"（模板，不占用物品）"));}
         g.fill(88,196,106,201,0xFF8B8B8B);for(int i=0;i<8;i++)g.fill(105+i,191+i,106+i,206-i,0xFF8B8B8B);
         bevel(g,119,185,28,28,true);item(g,output,125,191,Integer.toString(output.getCount()));
-        if(in(mx,my,119,185,28,28)&&!output.isEmpty()){tooltip=new ArrayList<>(Screen.getTooltipFromItem(minecraft,output));tooltip.add(Component.literal("点击执行合成；结果进入网络"));}
-        g.text(font,"数量/次数",154,169,0xFF404040,false);g.text(font,"物品栏",24,231,0xFF404040,false);
+        if(in(mx,my,119,185,28,28)&&!output.isEmpty()){tooltip=new ArrayList<>(Screen.getTooltipFromItem(minecraft,output));tooltip.add(Component.literal("点击按数量取出；库存不足时自动合成，余量留在网络"));}
+        g.text(font,"取出数量",154,169,0xFF404040,false);g.text(font,"缺货自动补齐",88,220,0xFF666666,false);g.text(font,"物品栏",24,231,0xFF404040,false);
         for(int i=0;i<36;i++){int x=24+i%9*18,y=i<9?300:242+(i/9-1)*18;bevel(g,x,y,18,18,true);var stack=minecraft.player.getInventory().getItem(i);item(g,stack,x+1,y+1,null);
             if(in(mx,my,x,y,18,18)&&!stack.isEmpty()){tooltip=new ArrayList<>(Screen.getTooltipFromItem(minecraft,stack));tooltip.add(Component.literal("左键存入此格，右键存入1件"));}}
         g.text(font,font.plainSubstrByWidth(message,192),10,323,0xFF433C20,false);

@@ -68,11 +68,22 @@ public final class Protocol {
                 case "take", "take_all" -> {
                     String key = string(request, "key", 24000);
                     BigInteger wanted = action.equals("take_all") ? network.inventory().count(key) : new BigInteger(string(request, "n", 256));
-                    if (wanted.signum() == 0) message = "库存不足：当前数量为0";
-                    else {
-                        long actual = InventoryService.withdraw(player, repository, key, wanted);
-                        message = "实际取出 " + actual + " / 请求 " + wanted + "；背包放不下的物品仍在网络";
+                    if(wanted.signum()==0&&action.equals("take_all"))message="库存为0；请输入所需件数并取出，系统会尝试自动合成";
+                    else message=InventoryService.fulfill(player,repository,List.of(new InventoryService.Delivery(key,wanted,"",List.of())));
+                }
+                case "grid_take" -> {
+                    var result=GridCraftingService.previewOutput(player.level(),gridKeys);
+                    if(result.isEmpty())throw new IllegalArgumentException("当前排列没有匹配配方");
+                    message=InventoryService.fulfill(player,repository,List.of(new InventoryService.Delivery(ItemKeys.of(result,player.registryAccess()),new BigInteger(string(request,"n",256)),"",gridKeys)));
+                }
+                case "take_queue" -> {
+                    var targets=request.getAsJsonObject("queue");if(targets.size()>32)throw new IllegalArgumentException("每批最多32个目标");
+                    var deliveries=new ArrayList<InventoryService.Delivery>();
+                    for(var entry:targets.entrySet()){
+                        if(entry.getKey().length()>24000||entry.getValue().getAsString().length()>256)throw new IllegalArgumentException("取出队列参数过大");
+                        deliveries.add(new InventoryService.Delivery(entry.getKey(),new BigInteger(entry.getValue().getAsString()),"",List.of()));
                     }
+                    message=InventoryService.fulfill(player,repository,deliveries);
                 }
                 case "take_batch" -> {
                     var keys = request.getAsJsonArray("keys"); if (keys.size() > PAGE_SIZE) throw new IllegalArgumentException("每批最多一页");
@@ -109,8 +120,10 @@ public final class Protocol {
                 var service = new CraftingService(player.level());
                 for (var recipe : service.recipes()) {
                     if (!options.matches(recipe.output(),recipe.id())) continue;
-                    var row = new JsonObject(); row.addProperty("key", recipe.id()); row.addProperty("item", ItemKeys.of(recipe.output(), player.registryAccess()));
-                    row.addProperty("name", recipe.output().getHoverName().getString()); row.addProperty("count", recipe.output().getCount());
+                    String outputKey=ItemKeys.of(recipe.output(), player.registryAccess());
+                    if(rows.stream().anyMatch(r->r.get("key").getAsString().equals(outputKey)))continue;
+                    var row = new JsonObject(); row.addProperty("key", outputKey); row.addProperty("item", outputKey);
+                    row.addProperty("name", recipe.output().getHoverName().getString()); row.addProperty("count", network.inventory().count(outputKey).toString());
                     row.addProperty("order",BuiltInRegistries.ITEM.getId(recipe.output().getItem()));
                     var layout=new JsonArray(); for(int cell=0;cell<9;cell++) {
                         int x=cell%3,y=cell/3;
@@ -118,7 +131,7 @@ public final class Protocol {
                         var sample=ingredient.flatMap(i->i.items().findFirst()).map(net.minecraft.world.item.ItemStack::new).orElse(net.minecraft.world.item.ItemStack.EMPTY);
                         layout.add(sample.isEmpty()?"":ItemKeys.of(sample,player.registryAccess()));
                     } row.add("grid",layout);
-                    row.addProperty("detail", recipe.id() + " | " + recipe.slots().stream().flatMap(Optional::stream).map(i -> i.items().limit(3).map(h -> h.value().getDefaultInstance().getHoverName().getString()).reduce((a,b) -> a + "/" + b).orElse("?")).reduce((a,b) -> a + ", " + b).orElse(""));
+                    row.addProperty("detail", "按需取出；库存不足时尝试递归合成，材料在取出时核对 | "+recipe.id() + " | " + recipe.slots().stream().flatMap(Optional::stream).map(i -> i.items().limit(3).map(h -> h.value().getDefaultInstance().getHoverName().getString()).reduce((a,b) -> a + "/" + b).orElse("?")).reduce((a,b) -> a + ", " + b).orElse(""));
                     rows.add(row);
                 }
             } else if (!reuse) {
@@ -130,6 +143,17 @@ public final class Protocol {
                     row.addProperty("name", stack.getHoverName().getString()); row.addProperty("count", entry.getValue().toString());
                     row.addProperty("order",BuiltInRegistries.ITEM.getId(stack.getItem()));
                     row.addProperty("detail", stack.getComponentsPatch().toString()); rows.add(row);
+                }
+                // A search can select a missing item even though the network has never stocked it.
+                if(!options.query().isEmpty()){
+                    var seen=new HashSet<String>();rows.forEach(r->seen.add(r.get("key").getAsString()));
+                    for(var recipe:new CraftingService(player.level()).recipes()){
+                        if(!options.matches(recipe.output(),recipe.id()))continue;
+                        String key=ItemKeys.of(recipe.output(),player.registryAccess());if(!seen.add(key))continue;
+                        var row=new JsonObject();row.addProperty("key",key);row.addProperty("item",key);row.addProperty("name",recipe.output().getHoverName().getString());
+                        row.addProperty("count",network.inventory().count(key).toString());row.addProperty("order",BuiltInRegistries.ITEM.getId(recipe.output().getItem()));
+                        row.addProperty("detail","暂无现货；可尝试按需合成，材料在取出时核对 | "+recipe.id());rows.add(row);
+                    }
                 }
             }
             if(!recipes) response.addProperty("total",total.toString());

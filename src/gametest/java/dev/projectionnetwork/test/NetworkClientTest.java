@@ -35,6 +35,7 @@ public class NetworkClientTest implements FabricClientGameTest {
                 networkId[0]=n.id();repo.changed();player.getInventory().setItem(0,new ItemStack(Items.IRON_INGOT,32));player.inventoryMenu.broadcastChanges();
             });
             context.getInput().pressKey(InputConstants.KEY_N);context.waitForScreen(NetworkScreen.class);context.waitTicks(40);
+            context.runOnClient(mc->{for(var child:mc.gui.screen().children())if(child instanceof net.minecraft.client.gui.components.Button button&&List.of("合成","预览","递归开","递归关").contains(button.getMessage().getString()))throw new IllegalStateException("Removed crafting button is still visible");});
             context.waitTicks(100);context.takeScreenshot("network-before-deposit");
             // Real scaled player-slot click, rather than calling the inventory service from the test.
             click(context,30,307,0);
@@ -51,9 +52,10 @@ public class NetworkClientTest implements FabricClientGameTest {
             click(context,36,174,1);
             context.runOnClient(mc->{if(!((String[])field(mc.gui.screen(),"gridKeys"))[0].isEmpty())throw new IllegalStateException("Right click failed to clear template");});
             click(context,36,174,0);context.takeScreenshot("network-crafting-grid");
-            click(context,176,228,0);
+            click(context,130,197,0);
             world.getServer().runOnServer(server->{var p=world.getConnection().getServerPlayer();var stock=NetworkRepository.get(server).bound(p.getUUID()).inventory();
-                if(!stock.count(ItemKeys.of(new ItemStack(Items.OAK_PLANKS),server.registryAccess())).equals(BigInteger.valueOf(4)))throw new IllegalStateException("3x3 UI craft did not produce four planks");
+                if(!stock.count(ItemKeys.of(new ItemStack(Items.OAK_PLANKS),server.registryAccess())).equals(BigInteger.valueOf(3)))throw new IllegalStateException("Demand result click did not leave three surplus planks");
+                if(!p.getInventory().getItem(0).is(Items.OAK_PLANKS)||p.getInventory().getItem(0).getCount()!=1)throw new IllegalStateException("Demand result click did not deliver one plank");
                 if(!stock.count(ItemKeys.of(new ItemStack(Items.OAK_LOG),server.registryAccess())).equals(BigInteger.valueOf(127)))throw new IllegalStateException("Craft debit incorrect");});
             context.runOnClient(mc->((net.minecraft.client.gui.components.EditBox)field(mc.gui.screen(),"search")).setValue(""));context.waitTicks(20);
             click(context,-15,133,0);context.takeScreenshot("network-recipe-browser");
@@ -69,11 +71,11 @@ public class NetworkClientTest implements FabricClientGameTest {
                 context.waitFor(mc->mc.level!=null&&mc.level.dimension().equals(dimension));world.getConnection().waitForChunksDownload();context.waitTicks(20);
                 context.setScreen(NetworkScreen::new);context.waitTicks(20);context.waitFor(mc->((Long)field(mc.gui.screen(),"pending"))==0L);
                 context.runOnClient(mc->{if(!field(mc.gui.screen(),"network").equals(networkId[0].toString()))throw new IllegalStateException("Dimension UI opened a different network");
-                    ((net.minecraft.client.gui.components.EditBox)field(mc.gui.screen(),"search")).setValue("oak_planks");});
+                    ((net.minecraft.client.gui.components.EditBox)field(mc.gui.screen(),"search")).setValue("minecraft:oak_planks");});
                 context.waitTicks(20);if(!first(context).is(Items.OAK_PLANKS))throw new IllegalStateException("Dimension UI cannot query original stock");
                 click(context,19,36,0);click(context,-15,159,0);
                 world.getServer().runOnServer(server->{var p=world.getConnection().getServerPlayer();var n=NetworkRepository.get(server).bound(p.getUUID());
-                    int expected=dimension.equals(net.minecraft.world.level.Level.NETHER)?3:2;
+                    int expected=dimension.equals(net.minecraft.world.level.Level.NETHER)?2:1;
                     if(!n.inventory().count(ItemKeys.of(new ItemStack(Items.OAK_PLANKS),server.registryAccess())).equals(BigInteger.valueOf(expected)))throw new IllegalStateException("Cross dimension UI withdrawal failed");});
                 context.takeScreenshot(dimension.equals(net.minecraft.world.level.Level.NETHER)?"network-nether":"network-end");context.getInput().pressKey(InputConstants.KEY_ESCAPE);
             }
@@ -82,13 +84,19 @@ public class NetworkClientTest implements FabricClientGameTest {
             reopened.getConnection().waitForChunksDownload();
             reopened.getServer().runOnServer(server->{var p=reopened.getConnection().getServerPlayer();var n=NetworkRepository.get(server).bound(p.getUUID());
                 if(!n.id().equals(networkId[0]))throw new IllegalStateException("Normal world reopen changed network UUID");
-                if(!n.inventory().count(ItemKeys.of(new ItemStack(Items.OAK_PLANKS),server.registryAccess())).equals(BigInteger.TWO))throw new IllegalStateException("Normal reopen lost cross dimension changes");
+                if(!n.inventory().count(ItemKeys.of(new ItemStack(Items.OAK_PLANKS),server.registryAccess())).equals(BigInteger.ONE))throw new IllegalStateException("Normal reopen lost cross dimension changes");
                 if(!n.inventory().count(ItemKeys.of(new ItemStack(Items.DIAMOND),server.registryAccess())).equals(BigInteger.TEN.pow(30)))throw new IllegalStateException("Normal reopen lost huge stock");
             });
             context.setScreen(NetworkScreen::new);context.waitTicks(25);context.waitFor(mc->((Long)field(mc.gui.screen(),"pending"))==0L);
             context.runOnClient(mc->{if(!field(mc.gui.screen(),"network").equals(networkId[0].toString()))throw new IllegalStateException("Reopened UI lost binding");});
-            context.takeScreenshot("network-after-reopen");context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+            context.takeScreenshot("network-after-reopen");
+            context.runOnClient(mc->((net.minecraft.client.gui.components.EditBox)field(mc.gui.screen(),"search")).setValue("crafting_table"));context.waitTicks(25);
+            if(!first(context).is(Items.CRAFTING_TABLE))throw new IllegalStateException("Missing stock recipe target is absent from search");
+            click(context,19,36,0);click(context,-15,159,0);
+            reopened.getServer().runOnServer(server->{var p=reopened.getConnection().getServerPlayer();boolean found=false;for(int i=0;i<36;i++)if(p.getInventory().getItem(i).is(Items.CRAFTING_TABLE))found=true;if(!found)throw new IllegalStateException("Zero stock take did not recursively deliver crafting table");});
+            context.takeScreenshot("network-demand-crafted");context.getInput().pressKey(InputConstants.KEY_ESCAPE);
         }
     }
 }
+
 

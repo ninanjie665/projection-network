@@ -103,6 +103,37 @@ public class NetworkGameTests {
         check(InventoryService.withdraw(player,repo,gold,BigInteger.valueOf(64))==3,"Partial withdrawal not respected");
         check(n.inventory().count(gold).equals(BigInteger.valueOf(61)),"Unreceived items deducted"); helper.succeed();
     }
+    @GameTest public void demandCraftingUsesStockThenOnlyShortfall(GameTestHelper helper) {
+        var repo=NetworkRepository.get(helper.getLevel().getServer());var player=helper.makeMockServerPlayerInLevel();var n=repo.createOrBind(player.getUUID());
+        for(int i=0;i<36;i++)player.getInventory().setItem(i,ItemStack.EMPTY);n.inventory().restore(Map.of());
+        String log=ItemKeys.of(new ItemStack(Items.OAK_LOG),player.registryAccess()),plank=ItemKeys.of(new ItemStack(Items.OAK_PLANKS),player.registryAccess());
+        add(helper,n,Items.OAK_LOG,2);add(helper,n,Items.OAK_PLANKS,1);
+        var request=new InventoryService.Delivery(plank,BigInteger.valueOf(3),"",List.of());
+        InventoryService.fulfill(player,repo,List.of(request));
+        check(n.inventory().count(log).equals(BigInteger.ONE),"Demand crafting consumed extra logs");
+        check(n.inventory().count(plank).equals(BigInteger.TWO),"Craft batch surplus was not stored");
+        check(player.getInventory().getItem(0).is(Items.OAK_PLANKS)&&player.getInventory().getItem(0).getCount()==3,"Requested quantity not delivered");
+        InventoryService.fulfill(player,repo,List.of(new InventoryService.Delivery(plank,BigInteger.TWO,"",List.of())));
+        check(n.inventory().count(log).equals(BigInteger.ONE),"Existing stock triggered unnecessary crafting");
+        var before=n.inventory().snapshot();int carried=player.getInventory().getItem(0).getCount();boolean rejected=false;
+        try{InventoryService.fulfill(player,repo,List.of(new InventoryService.Delivery(plank,BigInteger.valueOf(100),"",List.of())));}catch(RuntimeException expected){rejected=true;}
+        check(rejected&&before.equals(n.inventory().snapshot()),"Insufficient materials partially consumed network stock");
+        check(player.getInventory().getItem(0).getCount()==carried,"Failed plan partially delivered items");
+        for(int i=0;i<36;i++)player.getInventory().setItem(i,new ItemStack(Items.COBBLESTONE,64));
+        InventoryService.fulfill(player,repo,List.of(request));check(before.equals(n.inventory().snapshot()),"Full backpack caused unnecessary crafting");helper.succeed();
+    }
+    @GameTest public void demandQueueSharesIntermediatesAndRollsBackAllGoals(GameTestHelper helper) {
+        var repo=NetworkRepository.get(helper.getLevel().getServer());var player=helper.makeMockServerPlayerInLevel();var n=repo.createOrBind(player.getUUID());
+        for(int i=0;i<36;i++)player.getInventory().setItem(i,ItemStack.EMPTY);n.inventory().restore(Map.of());add(helper,n,Items.OAK_LOG,2);
+        String table=ItemKeys.of(new ItemStack(Items.CRAFTING_TABLE),player.registryAccess()),stick=ItemKeys.of(new ItemStack(Items.STICK),player.registryAccess());
+        InventoryService.fulfill(player,repo,List.of(new InventoryService.Delivery(table,BigInteger.ONE,"",List.of()),new InventoryService.Delivery(stick,BigInteger.valueOf(4),"",List.of())));
+        check(player.getInventory().getItem(0).is(Items.CRAFTING_TABLE),"Recursive table not delivered");
+        check(player.getInventory().getItem(1).is(Items.STICK)&&player.getInventory().getItem(1).getCount()==4,"Shared intermediate sticks not delivered");
+        var before=n.inventory().snapshot();boolean rejected=false;
+        try{InventoryService.fulfill(player,repo,List.of(new InventoryService.Delivery(stick,BigInteger.ONE,"",List.of()),new InventoryService.Delivery(table,BigInteger.valueOf(20),"",List.of())));}catch(RuntimeException expected){rejected=true;}
+        check(rejected&&before.equals(n.inventory().snapshot()),"Failed second target left first target committed");
+        check(player.getInventory().getItem(1).getCount()==4,"Failed queue partially delivered");helper.succeed();
+    }
     @GameTest public void recoveryGuardAndDamagedDataRefuseEmptyRecovery(GameTestHelper helper) throws Exception {
         var server=helper.getLevel().getServer();var repo=NetworkRepository.get(server);var n=fresh(helper);add(helper,n,Items.NETHERITE_INGOT,7);repo.changed();
         NetworkRepository.close(server);
