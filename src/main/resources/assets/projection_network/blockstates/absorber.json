@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=west": {
+      "model": "projection_network:block/absorber",
+      "y": 270
+    },
+    "facing=up": {
+      "model": "projection_network:block/absorber",
+      "x": 270
+    },
+    "facing=north": {
+      "model": "projection_network:block/absorber"
+    },
+    "facing=east": {
+      "model": "projection_network:block/absorber",
+      "y": 90
+    },
+    "facing=down": {
+      "model": "projection_network:block/absorber",
+      "x": 90
+    },
+    "facing=south": {
+      "model": "projection_network:block/absorber",
+      "y": 180
+    }
+  }
+}

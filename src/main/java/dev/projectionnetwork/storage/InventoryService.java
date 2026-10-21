@@ -8,6 +8,19 @@ import java.util.*;
 /** Server thread transaction boundary shared by UI, automation and recipes. */
 public final class InventoryService {
     private InventoryService() {}
+    public static long depositSlot(ServerPlayer player, NetworkRepository repository, int slot, String expectedKey, int requested) {
+        requireInventory(player);
+        if(slot<0 || slot>=36 || requested<1) throw new IllegalArgumentException("背包格子或数量无效");
+        var stack=player.getInventory().getItem(slot);
+        if(stack.isEmpty() || !ItemKeys.of(stack,player.registryAccess()).equals(expectedKey))
+            throw new IllegalStateException("背包内容已变化，请刷新后重试");
+        int amount=Math.min(requested,stack.getCount());
+        try(var tx=repository.bound(player.getUUID()).inventory().begin()) {
+            tx.add(expectedKey,BigInteger.valueOf(amount)); tx.commit();
+            player.getInventory().setItem(slot,stack.copyWithCount(stack.getCount()-amount));
+        }
+        repository.changed(); player.inventoryMenu.broadcastChanges(); return amount;
+    }
     public static long deposit(ServerPlayer player, NetworkRepository repository, boolean all) {
         requireInventory(player);
         var network = repository.bound(player.getUUID());

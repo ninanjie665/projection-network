@@ -1,0 +1,17 @@
+{
+  "key": {
+    "D": "minecraft:diamond",
+    "R": "minecraft:redstone",
+    "I": "minecraft:iron_ingot",
+    "E": "minecraft:ender_pearl"
+  },
+  "result": {
+    "id": "projection_network:network_core"
+  },
+  "pattern": [
+    "IRI",
+    "DED",
+    "IRI"
+  ],
+  "type": "minecraft:crafting_shaped"
+}

@@ -3,17 +3,19 @@ package dev.projectionnetwork.network;
 import com.google.gson.*;
 import dev.projectionnetwork.ProjectionNetwork;
 import dev.projectionnetwork.crafting.CraftingService;
+import dev.projectionnetwork.crafting.GridCraftingService;
 import dev.projectionnetwork.storage.*;
 import net.fabricmc.fabric.api.networking.v1.*;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.core.registries.BuiltInRegistries;
 import java.math.BigInteger;
 import java.util.*;
 
 public final class Protocol {
-    public static final int PAGE_SIZE = 12;
+    public static final int PAGE_SIZE = 54;
     public record Request(String json) implements CustomPacketPayload {
         public static final Type<Request> TYPE = new Type<>(ProjectionNetwork.id("request"));
         public static final StreamCodec<RegistryFriendlyByteBuf, Request> CODEC = StreamCodec.of((buf,p) -> buf.writeUtf(p.json, 32700), buf -> new Request(buf.readUtf(32700)));
@@ -45,12 +47,22 @@ public final class Protocol {
             SESSIONS.put(player, new Session(sequence, previous != null && burst > 1 ? previous.tick : tick, burst));
             if (burst > 10) throw new IllegalArgumentException("操作过快，请稍后重试");
             action = string(request, "action", 30);
+            // Validate the complete envelope before any operation can mutate inventory.
+            var options = QueryOptions.read(request);
+            var gridKeys=new ArrayList<String>();
+            if(request.has("grid")) {
+                var grid=request.getAsJsonArray("grid"); if(grid.size()!=9) throw new IllegalArgumentException("工作台格子数量不正确");
+                for(var value:grid) { String key=value.getAsString(); if(key.length()>24000) throw new IllegalArgumentException("物品数据过大"); gridKeys.add(key); }
+            }
+            int page = Math.max(0, Math.min(100000000, request.get("page").getAsInt()));
+            boolean recipes = request.get("recipes").getAsBoolean();
             var repository = NetworkRepository.get(player.level().getServer());
             var network = repository.bound(player.getUUID());
             String message = "已同步";
             switch (action) {
                 case "query" -> {}
                 case "deposit", "deposit_all" -> message = "实际存入 " + InventoryService.deposit(player, repository, action.equals("deposit_all")) + " 件";
+                case "deposit_slot" -> message="实际存入 "+InventoryService.depositSlot(player,repository,request.get("slot").getAsInt(),string(request,"key",24000),Integer.parseInt(string(request,"n",6)))+" 件";
                 case "take", "take_all" -> {
                     String key = string(request, "key", 24000);
                     BigInteger wanted = action.equals("take_all") ? network.inventory().count(key) : new BigInteger(string(request, "n", 256));
@@ -68,24 +80,37 @@ public final class Protocol {
                 }
                 case "craft", "preview" -> {
                     var service = new CraftingService(player.level());
-                    var result = service.craft(repository, network, string(request, "key", 256), Integer.parseInt(string(request, "n", 6)), request.get("recursive").getAsBoolean(), action.equals("preview"));
+                    var targets=new LinkedHashMap<String,Integer>();
+                    if(request.has("queue")) request.getAsJsonObject("queue").entrySet().forEach(e->targets.put(e.getKey(),e.getValue().getAsInt()));
+                    else targets.put(string(request,"key",256),Integer.parseInt(string(request,"n",6)));
+                    var result = service.craftMany(repository, network, targets, request.get("recursive").getAsBoolean(), action.equals("preview"));
                     message = result.message();
+                }
+                case "grid_craft", "grid_preview" -> {
+                    var grid = request.getAsJsonArray("grid");
+                    if (grid.size() != 9) throw new IllegalArgumentException("工作台格子数量不正确");
+                    var keys = new ArrayList<String>(); for (var value : grid) keys.add(value.getAsString());
+                    message = GridCraftingService.craft(player.level(), repository, network, keys, Integer.parseInt(string(request,"n",6)), action.equals("grid_preview"));
                 }
                 default -> throw new IllegalArgumentException("未知操作");
             }
             response.addProperty("message", message);
             response.addProperty("network", network.id().toString());
             response.addProperty("revision", network.inventory().revision());
-            String query = string(request, "q", 100).toLowerCase(Locale.ROOT);
-            int page = Math.max(0, Math.min(100000000, request.get("page").getAsInt()));
-            boolean recipes = request.get("recipes").getAsBoolean();
             var rows = new ArrayList<JsonObject>();
             if (recipes) {
                 var service = new CraftingService(player.level());
                 for (var recipe : service.recipes()) {
-                    if (!matches(recipe.id(), recipe.output().getHoverName().getString(), query)) continue;
+                    if (!options.matches(recipe.output(),recipe.id())) continue;
                     var row = new JsonObject(); row.addProperty("key", recipe.id()); row.addProperty("item", ItemKeys.of(recipe.output(), player.registryAccess()));
                     row.addProperty("name", recipe.output().getHoverName().getString()); row.addProperty("count", recipe.output().getCount());
+                    row.addProperty("order",BuiltInRegistries.ITEM.getId(recipe.output().getItem()));
+                    var layout=new JsonArray(); for(int cell=0;cell<9;cell++) {
+                        int x=cell%3,y=cell/3;
+                        var ingredient=(x<recipe.width()&&y<recipe.height())?recipe.slots().get(y*recipe.width()+x):Optional.<net.minecraft.world.item.crafting.Ingredient>empty();
+                        var sample=ingredient.flatMap(i->i.items().findFirst()).map(net.minecraft.world.item.ItemStack::new).orElse(net.minecraft.world.item.ItemStack.EMPTY);
+                        layout.add(sample.isEmpty()?"":ItemKeys.of(sample,player.registryAccess()));
+                    } row.add("grid",layout);
                     row.addProperty("detail", recipe.id() + " | " + recipe.slots().stream().flatMap(Optional::stream).map(i -> i.items().limit(3).map(h -> h.value().getDefaultInstance().getHoverName().getString()).reduce((a,b) -> a + "/" + b).orElse("?")).reduce((a,b) -> a + ", " + b).orElse(""));
                     rows.add(row);
                 }
@@ -94,12 +119,21 @@ public final class Protocol {
                 for (var entry : network.inventory().snapshot().entrySet()) {
                     total = total.add(entry.getValue());
                     var stack = ItemKeys.decode(entry.getKey(), player.registryAccess());
-                    if (!matches(entry.getKey(), stack.getHoverName().getString(), query)) continue;
+                    if (!options.matches(stack,"")) continue;
                     var row = new JsonObject(); row.addProperty("key", entry.getKey()); row.addProperty("item", entry.getKey());
                     row.addProperty("name", stack.getHoverName().getString()); row.addProperty("count", entry.getValue().toString());
+                    row.addProperty("order",BuiltInRegistries.ITEM.getId(stack.getItem()));
                     row.addProperty("detail", stack.getComponentsPatch().toString()); rows.add(row);
                 }
-                rows.sort(Comparator.comparing(r -> r.get("key").getAsString())); response.addProperty("total", total.toString());
+                response.addProperty("total", total.toString());
+            }
+            rows.sort(options.comparator());
+            if(!gridKeys.isEmpty()) {
+                try {
+                    var output=GridCraftingService.previewOutput(player.level(),gridKeys);
+                    response.addProperty("gridOutput",output.isEmpty()?"":ItemKeys.of(output,player.registryAccess()));
+                    response.addProperty("gridOutputCount",output.getCount());
+                } catch(RuntimeException e) { response.addProperty("gridOutput","");response.addProperty("gridError",e.getMessage()); }
             }
             int pages = Math.max(1, (rows.size() + PAGE_SIZE - 1) / PAGE_SIZE); page = Math.min(page, pages - 1);
             var selected = new JsonArray();

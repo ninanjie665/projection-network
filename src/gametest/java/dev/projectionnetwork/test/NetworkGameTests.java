@@ -1,0 +1,147 @@
+package dev.projectionnetwork.test;
+
+import dev.projectionnetwork.ProjectionNetwork;
+import dev.projectionnetwork.crafting.CraftingService;
+import dev.projectionnetwork.crafting.GridCraftingService;
+import dev.projectionnetwork.machine.*;
+import dev.projectionnetwork.storage.*;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.*;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.Container;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.*;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import java.math.BigInteger;
+import java.util.*;
+
+public class NetworkGameTests {
+    private static void check(boolean condition, String message) { if (!condition) throw new IllegalStateException(message); }
+    private static NetworkRepository.Network fresh(GameTestHelper helper) { return NetworkRepository.get(helper.getLevel().getServer()).createOrBind(UUID.randomUUID()); }
+    private static void add(GameTestHelper helper, NetworkRepository.Network network, Item item, int count) {
+        try (var tx = network.inventory().begin()) { tx.add(ItemKeys.of(new ItemStack(item), helper.getLevel().registryAccess()), BigInteger.valueOf(count)); tx.commit(); }
+    }
+    @GameTest public void componentIdentityAndBigNumbers(GameTestHelper helper) {
+        var n = fresh(helper); var registry = helper.getLevel().registryAccess();
+        var a = new ItemStack(Items.DIAMOND_SWORD); var b = a.copy(); b.setDamageValue(7);
+        var c = a.copy(); c.set(DataComponents.CUSTOM_NAME, Component.literal("Persistent name"));
+        var ka = ItemKeys.of(a,registry); var kb = ItemKeys.of(b,registry); var kc = ItemKeys.of(c,registry);
+        check(!ka.equals(kb) && !ka.equals(kc), "Components merged");
+        check(ItemStack.isSameItemSameComponents(c, ItemKeys.decode(kc,registry)), "Round trip lost components");
+        try (var tx=n.inventory().begin()) { tx.add(ka,BigInteger.TEN.pow(80)); tx.add(kb,BigInteger.ONE); tx.commit(); }
+        var repository = NetworkRepository.get(helper.getLevel().getServer()); repository.changed(); repository.save();
+        NetworkRepository.close(helper.getLevel().getServer());
+        var loaded = NetworkRepository.get(helper.getLevel().getServer()).bound(n.owner());
+        check(loaded.id().equals(n.id()), "UUID changed after disk reload");
+        check(loaded.inventory().count(ka).equals(BigInteger.TEN.pow(80)), "Huge count not persisted");
+        for (var level : helper.getLevel().getServer().getAllLevels()) check(NetworkRepository.get(level.getServer()).bound(n.owner()) == loaded, "Dimension has a copy");
+        helper.succeed();
+    }
+    @GameTest public void recursiveCraftingAndRollback(GameTestHelper helper) {
+        var repository=NetworkRepository.get(helper.getLevel().getServer()); var n=fresh(helper);
+        add(helper,n,Items.OAK_LOG,4);
+        var service=new CraftingService(helper.getLevel());
+        String table=service.recipes().stream().filter(r -> r.output().is(Items.CRAFTING_TABLE)).findFirst().orElseThrow().id();
+        var result=service.craft(repository,n,table,2,true,false);
+        check(result.crafts()==2,"Recursive table crafting failed: "+result.message());
+        String key=ItemKeys.of(new ItemStack(Items.CRAFTING_TABLE),helper.getLevel().registryAccess());
+        check(n.inventory().count(key).equals(BigInteger.TWO),"Craft results missing");
+        var before=n.inventory().snapshot();
+        service.craft(repository,n,table,256,true,false);
+        check(before.equals(n.inventory().snapshot()),"Failed craft consumed stock");
+        service.craft(repository,n,table,1,true,true);
+        check(before.equals(n.inventory().snapshot()),"Preview mutated stock");
+        helper.succeed();
+    }
+    @GameTest public void compressionAndDecompression(GameTestHelper helper) {
+        var repository=NetworkRepository.get(helper.getLevel().getServer()); var n=fresh(helper); add(helper,n,Items.IRON_INGOT,18);
+        var service=new CraftingService(helper.getLevel());
+        var compress=service.recipes().stream().filter(r -> r.output().is(Items.IRON_BLOCK)).findFirst().orElseThrow();
+        check(service.craft(repository,n,compress.id(),2,false,false).crafts()==2,"Compression failed");
+        var split=service.recipes().stream().filter(r -> r.output().is(Items.IRON_INGOT) && r.output().getCount()==9).findFirst().orElseThrow();
+        service.craft(repository,n,split.id(),2,false,false);
+        check(n.inventory().count(ItemKeys.of(new ItemStack(Items.IRON_INGOT),helper.getLevel().registryAccess())).equals(BigInteger.valueOf(18)),"Compression did not conserve items");
+        helper.succeed();
+    }
+    @GameTest public void cakeReturnsBuckets(GameTestHelper helper) {
+        var repository=NetworkRepository.get(helper.getLevel().getServer()); var n=fresh(helper);
+        add(helper,n,Items.MILK_BUCKET,3); add(helper,n,Items.SUGAR,2); add(helper,n,Items.EGG,1); add(helper,n,Items.WHEAT,3);
+        var service=new CraftingService(helper.getLevel()); var cake=service.recipes().stream().filter(r -> r.output().is(Items.CAKE)).findFirst().orElseThrow();
+        service.craft(repository,n,cake.id(),1,false,false);
+        check(n.inventory().count(ItemKeys.of(new ItemStack(Items.BUCKET),helper.getLevel().registryAccess())).equals(BigInteger.valueOf(3)),"Remainders lost"); helper.succeed();
+    }
+    @GameTest public void dynamicRepairRecipePreservesOutputComponents(GameTestHelper helper) {
+        var repo=NetworkRepository.get(helper.getLevel().getServer()); var n=fresh(helper); var registry=helper.getLevel().registryAccess();
+        var a=new ItemStack(Items.IRON_PICKAXE); a.setDamageValue(200);
+        var b=new ItemStack(Items.IRON_PICKAXE); b.setDamageValue(190);
+        String ka=ItemKeys.of(a,registry), kb=ItemKeys.of(b,registry);
+        try(var tx=n.inventory().begin()) { tx.add(ka,BigInteger.ONE); tx.add(kb,BigInteger.ONE); tx.commit(); }
+        var grid=Arrays.asList(ka,kb,"","","","","","","");
+        var before=n.inventory().snapshot();
+        GridCraftingService.craft(helper.getLevel(),repo,n,grid,1,true);
+        check(before.equals(n.inventory().snapshot()),"Dynamic preview consumed ingredients");
+        String result=GridCraftingService.craft(helper.getLevel(),repo,n,grid,1,false);
+        check(n.inventory().snapshot().size()==1,"Repair did not consume both tools: "+result);
+        var repaired=ItemKeys.decode(n.inventory().snapshot().keySet().iterator().next(),registry);
+        check(repaired.is(Items.IRON_PICKAXE)&&repaired.getDamageValue()<190,"Repair output damage is incorrect"); helper.succeed();
+    }
+    @GameTest public void permissionsRepeatBindingAndPlayerInventory(GameTestHelper helper) {
+        var repo=NetworkRepository.get(helper.getLevel().getServer());
+        var player=helper.makeMockServerPlayerInLevel(); var n=repo.createOrBind(player.getUUID());
+        check(repo.createOrBind(player.getUUID()).id().equals(n.id()),"Repeated core use created a network");
+        boolean denied=false; try { repo.authorized(n.id(),UUID.randomUUID()); } catch(IllegalStateException expected) { denied=true; }
+        check(denied,"Foreign network access permitted");
+        player.getInventory().setSelectedSlot(0); player.getInventory().setItem(0,new ItemStack(Items.GOLD_INGOT,64));
+        check(InventoryService.deposit(player,repo,false)==64,"Player deposit count wrong");
+        for(int i=0;i<36;i++)player.getInventory().setItem(i,new ItemStack(Items.COBBLESTONE,64));
+        String gold=ItemKeys.of(new ItemStack(Items.GOLD_INGOT),player.registryAccess());
+        check(InventoryService.withdraw(player,repo,gold,BigInteger.valueOf(64))==0,"Full player inventory accepted items");
+        player.getInventory().setItem(0,new ItemStack(Items.GOLD_INGOT,61));
+        check(InventoryService.withdraw(player,repo,gold,BigInteger.valueOf(64))==3,"Partial withdrawal not respected");
+        check(n.inventory().count(gold).equals(BigInteger.valueOf(61)),"Unreceived items deducted"); helper.succeed();
+    }
+    @GameTest(maxTicks=100,padding=8) public void exporterToBarrelAndHopper(GameTestHelper helper) {
+        var level=helper.getLevel(); var n=fresh(helper); add(helper,n,Items.EMERALD,64);
+        var pos=helper.absolutePos(new BlockPos(1,2,1));
+        level.setBlockAndUpdate(pos,ProjectionNetwork.EXPORTER.defaultBlockState().setValue(MachineBlock.FACING,Direction.EAST));
+        level.setBlockAndUpdate(pos.east(),Blocks.BARREL.defaultBlockState());
+        var machine=(MachineEntity)level.getBlockEntity(pos); machine.owner=n.owner(); machine.network=n.id();
+        helper.runAfterDelay(15,()->{
+            var container=(Container)level.getBlockEntity(pos.east()); check(container.getItem(0).getCount()==64,"Barrel not accepting");
+            container.clearContent(); // Avoid testing the old barrel's dropped contents entering the new hopper.
+            var current=NetworkRepository.get(level.getServer()).bound(n.owner()); add(helper,current,Items.EMERALD,32);
+            level.setBlockAndUpdate(pos.east(),Blocks.HOPPER.defaultBlockState());
+        });
+        helper.runAfterDelay(35,()->{
+            var container=(Container)level.getBlockEntity(pos.east()); check(container.getItem(0).getCount()==32,"Hopper not accepting");
+            check(NetworkRepository.get(level.getServer()).bound(n.owner()).inventory().snapshot().isEmpty(),"Hopper did not debit exactly"); helper.succeed();
+        });
+    }
+    @GameTest(maxTicks=100,padding=8) public void absorberConservesEntities(GameTestHelper helper) {
+        var n=fresh(helper); var pos=helper.absolutePos(new BlockPos(1,2,1)); var level=helper.getLevel();
+        level.setBlockAndUpdate(pos,ProjectionNetwork.ABSORBER.defaultBlockState());
+        var machine=(MachineEntity)level.getBlockEntity(pos); machine.owner=n.owner(); machine.network=n.id();
+        var entity=new ItemEntity(level,pos.getX()+0.5,pos.getY()+1,pos.getZ()+0.5,new ItemStack(Items.DIAMOND,37)); level.addFreshEntity(entity);
+        helper.runAfterDelay(25,()->{
+            check(!entity.isAlive(),"Entity not absorbed");
+            check(NetworkRepository.get(level.getServer()).bound(n.owner()).inventory().count(ItemKeys.of(new ItemStack(Items.DIAMOND),level.registryAccess())).equals(BigInteger.valueOf(37)),"Absorber duplicated/lost items");
+            helper.succeed();
+        });
+    }
+    @GameTest(maxTicks=100,padding=8) public void exporterPartialChestAndFullTarget(GameTestHelper helper) {
+        var n=fresh(helper); add(helper,n,Items.DIAMOND,64); var level=helper.getLevel(); var pos=helper.absolutePos(new BlockPos(1,2,1));
+        level.setBlockAndUpdate(pos,ProjectionNetwork.EXPORTER.defaultBlockState().setValue(MachineBlock.FACING,Direction.EAST));
+        level.setBlockAndUpdate(pos.east(),Blocks.CHEST.defaultBlockState());
+        var machine=(MachineEntity)level.getBlockEntity(pos); machine.owner=n.owner(); machine.network=n.id();
+        var container=(Container)level.getBlockEntity(pos.east());
+        for(int i=0;i<container.getContainerSize();i++)container.setItem(i,new ItemStack(Items.COBBLESTONE,64));
+        container.setItem(0,new ItemStack(Items.DIAMOND,60));
+        helper.runAfterDelay(30,()->{
+            check(container.getItem(0).getCount()==64,"Partial insertion failed");
+            check(NetworkRepository.get(level.getServer()).bound(n.owner()).inventory().count(ItemKeys.of(new ItemStack(Items.DIAMOND),level.registryAccess())).equals(BigInteger.valueOf(60)),"Full chest caused loss/duplication"); helper.succeed();
+        });
+    }
+}

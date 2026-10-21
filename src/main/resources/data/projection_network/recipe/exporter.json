@@ -1,0 +1,18 @@
+{
+  "key": {
+    "P": "minecraft:piston",
+    "H": "minecraft:hopper",
+    "R": "minecraft:redstone",
+    "E": "minecraft:ender_pearl",
+    "I": "minecraft:iron_ingot"
+  },
+  "result": {
+    "id": "projection_network:exporter"
+  },
+  "pattern": [
+    "III",
+    "HER",
+    "IPI"
+  ],
+  "type": "minecraft:crafting_shaped"
+}

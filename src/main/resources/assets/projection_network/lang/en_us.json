@@ -1,0 +1,7 @@
+{
+  "key.projection_network.open": "Open Projection Network",
+  "item.projection_network.network_core": "Projection Network Core",
+  "block.projection_network.exporter": "Network Exporter",
+  "block.projection_network.absorber": "Network Absorber",
+  "key.categories.projection_network.keys": "Projection Network"
+}

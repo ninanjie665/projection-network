@@ -11,7 +11,7 @@ public final class Ledger<K> {
     public synchronized BigInteger count(K key) { return stock.getOrDefault(key, BigInteger.ZERO); }
     public synchronized Map<K, BigInteger> snapshot() { return Map.copyOf(stock); }
     public synchronized long revision() { return revision; }
-    public synchronized Transaction begin() { return new Transaction(revision, new LinkedHashMap<>(stock)); }
+    public synchronized Transaction begin() { return new Transaction(revision); }
 
     public synchronized void restore(Map<K, BigInteger> data) {
         var copy = new LinkedHashMap<K, BigInteger>();
@@ -26,37 +26,53 @@ public final class Ledger<K> {
 
     public final class Transaction implements AutoCloseable {
         private final long baseRevision;
-        private Map<K, BigInteger> working;
+        private Map<K, BigInteger> working = new LinkedHashMap<>();
+        private boolean fullSnapshot;
         private boolean closed;
-        private Transaction(long revision, Map<K, BigInteger> values) {
+        private Transaction(long revision) {
             baseRevision = revision;
-            working = values;
         }
         private void checkOpen() { if (closed) throw new IllegalStateException("Transaction closed"); }
-        public BigInteger count(K key) { checkOpen(); return working.getOrDefault(key, BigInteger.ZERO); }
-        public Set<K> keys() { checkOpen(); return Set.copyOf(working.keySet()); }
-        public Map<K, BigInteger> checkpoint() { checkOpen(); return new LinkedHashMap<>(working); }
+        public BigInteger count(K key) {
+            checkOpen();
+            synchronized (Ledger.this) {
+                if (baseRevision != revision) throw new ConcurrentModificationException("Inventory changed");
+                return working.getOrDefault(key, fullSnapshot ? BigInteger.ZERO : stock.getOrDefault(key, BigInteger.ZERO));
+            }
+        }
+        public Set<K> keys() { return Set.copyOf(checkpoint().keySet()); }
+        public Map<K, BigInteger> checkpoint() {
+            checkOpen();
+            synchronized (Ledger.this) {
+                if (baseRevision != revision) throw new ConcurrentModificationException("Inventory changed");
+                var result = fullSnapshot ? new LinkedHashMap<K, BigInteger>() : new LinkedHashMap<>(stock);
+                working.forEach((k,v) -> { if (v.signum() == 0) result.remove(k); else result.put(k,v); });
+                return result;
+            }
+        }
         public void rewind(Map<K, BigInteger> checkpoint) {
             checkOpen();
             checkpoint.forEach((k,v) -> { if (k == null || v == null || v.signum() <= 0) throw new IllegalArgumentException(); });
             working = new LinkedHashMap<>(checkpoint);
+            fullSnapshot = true;
         }
         public void add(K key, BigInteger amount) {
             checkOpen(); Objects.requireNonNull(key); requirePositive(amount);
-            working.merge(key, amount, BigInteger::add);
+            working.put(key, count(key).add(amount));
         }
         public boolean remove(K key, BigInteger amount) {
             checkOpen(); requirePositive(amount);
             BigInteger remaining = count(key).subtract(amount);
             if (remaining.signum() < 0) return false;
-            if (remaining.signum() == 0) working.remove(key); else working.put(key, remaining);
+            working.put(key, remaining);
             return true;
         }
         public void commit() {
             checkOpen();
             synchronized (Ledger.this) {
                 if (baseRevision != revision) throw new ConcurrentModificationException("Inventory changed; retry request");
-                stock = new LinkedHashMap<>(working);
+                if (fullSnapshot) stock = new LinkedHashMap<>();
+                working.forEach((k,v) -> { if (v.signum() == 0) stock.remove(k); else stock.put(k,v); });
                 revision++;
                 closed = true;
             }

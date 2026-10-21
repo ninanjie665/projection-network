@@ -46,12 +46,23 @@ public final class CraftingService {
     }
     public List<RecipeView> recipes() { return List.copyOf(recipes); }
     public Result craft(NetworkRepository repository, NetworkRepository.Network network, String id, int count, boolean recursive, boolean preview) {
-        if (count < 1 || count > 256) throw new IllegalArgumentException("每次合成次数须为 1–256；大任务请分批执行");
-        var recipe = recipes.stream().filter(r -> r.id.equals(id)).findFirst().orElseThrow(() -> new IllegalArgumentException("配方不存在、已变化或需要特殊工作台输入"));
+        return craftMany(repository,network,Map.of(id,count),recursive,preview);
+    }
+    public Result craftMany(NetworkRepository repository, NetworkRepository.Network network, Map<String,Integer> targets, boolean recursive, boolean preview) {
+        if(targets.isEmpty() || targets.size()>32) throw new IllegalArgumentException("队列需要1–32个目标");
+        int total=0;
+        var jobs=new LinkedHashMap<RecipeView,Integer>();
+        for(var entry:targets.entrySet()) {
+            int count=entry.getValue();
+            if(count<1 || count>256 || (total+=count)>256) throw new IllegalArgumentException("每批合成总次数须为1–256；大任务请分批执行");
+            var recipe=recipes.stream().filter(r->r.id.equals(entry.getKey())).findFirst().orElseThrow(()->new IllegalArgumentException("配方不存在、已变化或需要特殊工作台输入"));
+            jobs.put(recipe,count);
+        }
         nodes = 0; deadline = System.nanoTime() + 100_000_000L;
         int completed = 0; int output = 0;
         try (var tx = network.inventory().begin()) {
-            for (int i = 0; i < count; i++) {
+            for(var job:jobs.entrySet()) for (int i = 0; i < job.getValue(); i++) {
+                var recipe=job.getKey();
                 if (!make(recipe, tx, new HashSet<>(), recursive, 0)) {
                     return new Result(completed, output, "材料不足/无法规划：" + shortage + "；可合成 " + completed + " 次；未扣除任何材料");
                 }

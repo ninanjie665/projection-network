@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=west": {
+      "model": "projection_network:block/exporter",
+      "y": 270
+    },
+    "facing=up": {
+      "model": "projection_network:block/exporter",
+      "x": 270
+    },
+    "facing=north": {
+      "model": "projection_network:block/exporter"
+    },
+    "facing=east": {
+      "model": "projection_network:block/exporter",
+      "y": 90
+    },
+    "facing=down": {
+      "model": "projection_network:block/exporter",
+      "x": 90
+    },
+    "facing=south": {
+      "model": "projection_network:block/exporter",
+      "y": 180
+    }
+  }
+}

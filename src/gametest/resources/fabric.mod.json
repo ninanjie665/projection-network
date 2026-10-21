@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "projection_network_test",
+  "version": "1.0.0",
+  "name": "Projection Network acceptance tests",
+  "environment": "*",
+  "entrypoints": {
+    "fabric-gametest": ["dev.projectionnetwork.test.NetworkGameTests"],
+    "fabric-client-gametest": ["dev.projectionnetwork.test.NetworkClientTest"]
+  },
+  "depends": {"projection_network": "*", "fabric-gametest-api-v1": "*"}
+}

@@ -1,0 +1,7 @@
+{
+  "values": [
+    "projection_network:absorber",
+    "projection_network:exporter"
+  ],
+  "replace": false
+}
