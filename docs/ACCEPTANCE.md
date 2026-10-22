@@ -1,5 +1,9 @@
 # 实际验收记录
 
+## 2026-10-22 rc.3.1 仓库数量字号
+
+将仓库格子右下角数量字号上限从100%降至70%，底边和右边保持对齐。悬停完整数量及其他区域物品数量沿用原样。执行assemble、带JEI客户端交互回归并检查实际截图，日志为verification/rc3.1-small-count.log，截图为screenshots/rc3.1/exact-stock-tooltip.png。此更新仅调整显示。
+
 ## 2026-10-22 rc.3 JEI、居中、数量样式和吸收器
 
 JEI通过可选入口自动注册；不安装查看器、安装JEI的客户端以及生产服务端分别运行回归。详细支持范围见 [COMPATIBILITY.md](COMPATIBILITY.md)，截图见screenshots/rc3。
