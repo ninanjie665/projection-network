@@ -3,15 +3,21 @@ plugins {
     id 'maven-publish'
 }
 
-version = '1.0.0-rc.2'
+version = '1.0.0-rc.3'
 group = 'dev.projectionnetwork'
 
-repositories { mavenCentral() }
+repositories { mavenCentral(); maven { url = 'https://maven.blamejared.com' } }
 
 dependencies {
     minecraft 'com.mojang:minecraft:26.3'
     implementation 'net.fabricmc:fabric-loader:0.20.1'
     implementation 'net.fabricmc.fabric-api:fabric-api:0.164.0+26.3'
+    // Recipe viewers are never bundled or required to start the mod.
+    compileOnly 'mezz.jei:jei-26.3-fabric-api:31.16.0.89'
+    if (project.hasProperty('testJei')) {
+        runtimeOnly 'mezz.jei:jei-26.3-fabric:31.16.0.89'
+        runtimeOnly 'net.mezzdev.config:mezz_config-26.3-fabric:0.6.8'
+    }
     testImplementation platform('org.junit:junit-bom:5.13.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
@@ -39,6 +45,7 @@ fabricApi {
         enableClientGameTests = true
     }
 }
+configurations.gametestCompileOnly.extendsFrom(configurations.compileOnly)
 
 tasks.register('gameTestJar', Jar) {
     dependsOn tasks.named('gametestClasses')

@@ -19,6 +19,41 @@ import java.math.BigInteger;
 import java.util.*;
 
 public class NetworkGameTests {
+    @GameTest(padding=12) public void absorberTakesEveryNearbyStackInOneCycle(GameTestHelper helper){
+        var level=helper.getLevel();var n=fresh(helper);var pos=helper.absolutePos(new BlockPos(1,2,1));
+        while(Math.floorMod(level.getGameTime()+pos.asLong(),10)!=0)pos=pos.above();
+        level.setBlockAndUpdate(pos,ProjectionNetwork.ABSORBER.defaultBlockState());
+        var machine=(MachineEntity)level.getBlockEntity(pos);machine.owner=n.owner();machine.network=n.id();
+        var entities=new ArrayList<ItemEntity>();long expected=0;
+        for(int i=0;i<193;i++){int count=1+i%64;expected+=count;
+            var entity=new ItemEntity(level,pos.getX()+0.5,pos.getY()+1.5,pos.getZ()+0.5,new ItemStack(Items.GOLD_INGOT,count));
+            entity.setNoGravity(true);entity.setDeltaMovement(0,0,0);level.addFreshEntity(entity);entities.add(entity);
+        }
+        var outside=new ItemEntity(level,pos.getX()+machine.radius+2.5,pos.getY()+0.5,pos.getZ()+0.5,new ItemStack(Items.GOLD_INGOT,7));level.addFreshEntity(outside);
+        MachineEntity.tick(level,pos,level.getBlockState(pos),machine);
+        check(entities.stream().noneMatch(ItemEntity::isAlive),"Absorber left nearby entities after one cycle");
+        check(n.inventory().count(ItemKeys.of(new ItemStack(Items.GOLD_INGOT),level.registryAccess())).equals(BigInteger.valueOf(expected)),"Unlimited absorption lost/duplicated stack counts");
+        check(outside.isAlive(),"Absorber ignored configured radius");helper.succeed();
+    }
+    @GameTest public void recipeTemplatesSelectStockWithoutConsumingIt(GameTestHelper helper){
+        var level=helper.getLevel();var n=fresh(helper);add(helper,n,Items.SPRUCE_PLANKS,4);add(helper,n,Items.OAK_LOG,1);
+        var before=n.inventory().snapshot();long revision=n.inventory().revision();
+        var grid=dev.projectionnetwork.crafting.RecipeTemplateService.select(level,n,"minecraft:crafting_table");
+        for(int i=0;i<9;i++){boolean occupied=i==0||i==1||i==3||i==4;check(occupied?!grid.get(i).isEmpty()&&ItemKeys.decode(grid.get(i),level.registryAccess()).is(Items.SPRUCE_PLANKS):grid.get(i).isEmpty(),"Shaped transfer did not preserve layout / choose stocked alternative");}
+        check(GridCraftingService.previewOutput(level,grid).is(Items.CRAFTING_TABLE),"Transferred template has wrong output");
+        var shapeless=dev.projectionnetwork.crafting.RecipeTemplateService.select(level,n,"minecraft:oak_planks");
+        check(shapeless.stream().filter(k->!k.isEmpty()).count()==1&&GridCraftingService.previewOutput(level,shapeless).is(Items.OAK_PLANKS),"Shapeless template incorrect");
+        for(String id:List.of("minecraft:does_not_exist","minecraft:iron_ingot_from_smelting_iron_ore")){boolean rejected=false;try{dev.projectionnetwork.crafting.RecipeTemplateService.select(level,n,id);}catch(IllegalArgumentException expected){rejected=true;}check(rejected,"Invalid/noncrafting recipe accepted");}
+        check(before.equals(n.inventory().snapshot())&&revision==n.inventory().revision(),"Template selection mutated stock");
+        GridCraftingService.craft(level,NetworkRepository.get(level.getServer()),n,grid,1,false);
+        check(n.inventory().count(ItemKeys.of(new ItemStack(Items.SPRUCE_PLANKS),level.registryAccess())).signum()==0,"Craft did not debit chosen alternative");helper.succeed();
+    }
+    @GameTest public void unavailableRecipeTemplateDoesNotCreateMaterials(GameTestHelper helper){
+        var level=helper.getLevel();var n=fresh(helper);var grid=dev.projectionnetwork.crafting.RecipeTemplateService.select(level,n,"minecraft:diamond_block");
+        check(grid.size()==9&&GridCraftingService.previewOutput(level,grid).is(Items.DIAMOND_BLOCK),"Unavailable recipe should still display template");
+        boolean rejected=false;try{GridCraftingService.craft(level,NetworkRepository.get(level.getServer()),n,grid,1,false);}catch(IllegalArgumentException expected){rejected=true;}
+        check(rejected&&n.inventory().snapshot().isEmpty(),"Missing materials created stock");helper.succeed();
+    }
     @GameTest public void machineConfigurationPermissionsBoundsAndPersistence(GameTestHelper helper){
         var level=helper.getLevel();var p=helper.makeMockServerPlayerInLevel();
         var pos=helper.absolutePos(new BlockPos(1,2,1));

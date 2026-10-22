@@ -19,8 +19,9 @@ public class NetworkClientTest implements FabricClientGameTest {
         click(context,x,y,button,false);
     }
     private static void click(ClientGameTestContext context,int x,int y,int button,boolean shift){
-        context.waitFor(mc->{if(((Long)field(mc.gui.screen(),"pending"))!=0L)return false;var s=mc.gui.screen();float z=Math.min(1f,Math.min((s.width-12f)/214f,(s.height-8f)/304f));
-            double ox=(s.width-212*z)/2+28*z,oy=(s.height-304*z)/2;
+        context.waitFor(mc->{if(((Long)field(mc.gui.screen(),"pending"))!=0L)return false;var s=mc.gui.screen();float z=Math.min(1f,Math.min((s.width-12f)/240f,(s.height-8f)/304f));
+            double ox=(s.width-184*z)/2,oy=(s.height-304*z)/2;
+            var bounds=((NetworkScreen)s).panelBounds();if(Math.abs(bounds.getX()+bounds.getWidth()/2.0-s.width/2.0)>1)throw new IllegalStateException("Main panel is not centered");
             var e=new MouseButtonEvent(ox+x*z,oy+y*z,new MouseButtonInfo(button==0?1:3,shift?1:0));s.mouseClicked(e,false);s.mouseReleased(e);return true;
         });context.waitTicks(10);context.waitFor(mc->((Long)field(mc.gui.screen(),"pending"))==0L);
     }

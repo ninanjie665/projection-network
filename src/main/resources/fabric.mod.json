@@ -9,7 +9,8 @@
   "environment": "*",
   "entrypoints": {
     "main": ["dev.projectionnetwork.ProjectionNetwork"],
-    "client": ["dev.projectionnetwork.client.ProjectionClient"]
+    "client": ["dev.projectionnetwork.client.ProjectionClient"],
+    "jei_mod_plugin": ["dev.projectionnetwork.compat.jei.ProjectionJeiPlugin"]
   },
   "depends": {
     "fabricloader": ">=0.20.1",

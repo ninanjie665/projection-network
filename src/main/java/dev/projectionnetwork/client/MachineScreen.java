@@ -74,7 +74,7 @@ public final class MachineScreen extends Screen {
             String key=state.get("filter").getAsString();var stack=key.isEmpty()?ItemStack.EMPTY:ItemKeys.decode(key,minecraft.level.registryAccess());
             if(!stack.isEmpty())g.item(stack,9,102);
             g.text(font,font.plainSubstrByWidth(stack.isEmpty()?"任意物品":stack.getHoverName().getString(),154),30,106,0xFF404040,false);
-        }else g.text(font,"每10 tick检测，最多64个实体",8,78,0xFF555555,false);
+        }else g.text(font,"范围内全部吸收，数量不限",8,78,0xFF555555,false);
         String network=state.get("network").getAsString();
         int offset=detailOffset();
         g.text(font,"网络 "+(network.length()>20?network.substring(0,20)+"…":network),8,124-offset,0xFF555555,false);

@@ -6,7 +6,8 @@
   "environment": "*",
   "entrypoints": {
     "fabric-gametest": ["dev.projectionnetwork.test.NetworkGameTests"],
-    "fabric-client-gametest": ["dev.projectionnetwork.test.NetworkClientTest"]
+    "fabric-client-gametest": ["dev.projectionnetwork.test.NetworkClientTest", "dev.projectionnetwork.test.JeiClientTest"],
+    "jei_mod_plugin": ["dev.projectionnetwork.test.JeiTestPlugin"]
   },
   "depends": {"projection_network": "*", "fabric-gametest-api-v1": "*"}
 }

@@ -81,6 +81,11 @@ public final class Protocol {
             String message = "已同步";
             switch (action) {
                 case "query" -> {}
+                case "template" -> {
+                    var keys=dev.projectionnetwork.crafting.RecipeTemplateService.select(player.level(),network,string(request,"recipe",256));
+                    gridKeys.clear();gridKeys.addAll(keys);var template=new JsonArray();keys.forEach(template::add);response.add("template",template);
+                    message="配方已填入模板，未消耗材料";
+                }
                 case "click" -> {
                     ContainerInteraction.validate(player,string(request,"cursor",80));
                     String area=string(request,"area",16);

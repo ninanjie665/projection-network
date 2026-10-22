@@ -57,9 +57,7 @@ public final class MachineEntity extends BlockEntity {
         }
     }
     private void absorb(Level level, BlockPos pos, NetworkRepository repository, NetworkRepository.Network network) {
-        int processed = 0;
         for (var entity : level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(radius), e -> e.isAlive() && !e.getItem().isEmpty())) {
-            if (++processed > 64) break;
             var stack = entity.getItem();
             String key = ItemKeys.of(stack, level.registryAccess());
             try (var tx = network.inventory().begin()) { tx.add(key, BigInteger.valueOf(stack.getCount())); tx.commit(); }

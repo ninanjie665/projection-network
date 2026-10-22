@@ -1,13 +1,21 @@
 package dev.projectionnetwork.client;
 
 import com.google.gson.*;
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.projectionnetwork.network.Protocol;
 import dev.projectionnetwork.storage.ItemKeys;
 import dev.projectionnetwork.storage.ContainerInteraction;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
+import net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner;
 import net.minecraft.client.gui.components.*;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.Rect2i;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -17,7 +25,15 @@ import java.text.Collator;
 import java.util.*;
 
 /** Recipe cells are templates. All item transfers are confirmed by the server. */
-public final class NetworkScreen extends Screen {
+public final class NetworkScreen extends AbstractContainerScreen<NetworkViewMenu> {
+    private record StockCountTooltip(String text) implements ClientTooltipComponent {
+        private static final float SIZE=0.8f;
+        public int getWidth(Font font){return (int)Math.ceil(font.width(text)*SIZE);}
+        public int getHeight(Font font){return (int)Math.ceil(font.lineHeight*SIZE)+1;}
+        public void extractText(GuiGraphicsExtractor g,Font font,int x,int y){
+            g.pose().pushMatrix();g.pose().translate(x,y).scale(SIZE);g.text(font,text,0,0,0xFFAAAAAA,false);g.pose().popMatrix();
+        }
+    }
     private record Row(String key, ItemStack stack, String count, String detail, List<String> grid) {}
     private static long sequence;
     private static String savedSort="name";
@@ -40,12 +56,13 @@ public final class NetworkScreen extends Screen {
     private String lastError="";
     private float scale=1,originX,originY;
     private static final int PANEL_WIDTH=184,PANEL_HEIGHT=304;
-    public NetworkScreen(){super(Component.literal("投影网络"));Arrays.fill(gridStacks,ItemStack.EMPTY);}
+    public NetworkScreen(){super(new NetworkViewMenu(),Minecraft.getInstance().player.getInventory(),Component.literal("投影网络"),PANEL_WIDTH,PANEL_HEIGHT);menu.screen=this;Arrays.fill(gridStacks,ItemStack.EMPTY);}
     @Override protected void init(){
         String q=search==null?"":search.getValue();
         clearWidgets();actions.clear();tips.clear();
-        scale=Math.min(1f,Math.min((width-12f)/(PANEL_WIDTH+30f),(height-8f)/PANEL_HEIGHT));
-        originX=(width-(PANEL_WIDTH+28)*scale)/2+28*scale;originY=(height-PANEL_HEIGHT*scale)/2;
+        scale=Math.min(1f,Math.min((width-12f)/(PANEL_WIDTH+56f),(height-8f)/PANEL_HEIGHT));
+        originX=(width-PANEL_WIDTH*scale)/2;originY=(height-PANEL_HEIGHT*scale)/2;
+        leftPos=(int)originX;topPos=(int)originY;
         search=addRenderableWidget(new EditBox(font,64,8,112,16,Component.literal("搜索名称或ID")));
         search.setMaxLength(100);search.setValue(q);search.setHint(Component.literal("输入以搜索…"));
         search.setResponder(value->{page=0;debounce=6;queryDirty=true;});
@@ -72,6 +89,21 @@ public final class NetworkScreen extends Screen {
     private void setGrid(List<String> keys){
         for(int i=0;i<9;i++){gridKeys[i]=keys.get(i);gridStacks[i]=keys.get(i).isEmpty()?ItemStack.EMPTY:ItemKeys.decode(keys.get(i),minecraft.level.registryAccess());}output=ItemStack.EMPTY;
     }
+    public Rect2i panelBounds(){return new Rect2i((int)originX,(int)originY,(int)Math.ceil(PANEL_WIDTH*scale),(int)Math.ceil(PANEL_HEIGHT*scale));}
+    public Rect2i toolbarBounds(){return new Rect2i((int)(originX-28*scale),(int)(originY+29*scale),(int)Math.ceil(27*scale),(int)Math.ceil(116*scale));}
+    public boolean canAcceptRecipe(){return pending==0||pendingAction.equals("query");}
+    public void acceptRecipe(String recipeId){
+        if(!canAcceptRecipe())throw new IllegalStateException("请等待当前存取完成");
+        var extra=new JsonObject();extra.addProperty("recipe",recipeId);send("template",extra);
+    }
+    public ItemStack hoveredItem(double mouseX,double mouseY){
+        double x=lx(mouseX),y=ly(mouseY);
+        if(in(x,y,8,27,162,108)){int i=(int)(y-27)/18*9+(int)(x-8)/18;return i<rows.size()?rows.get(i).stack:ItemStack.EMPTY;}
+        if(in(x,y,8,153,54,54))return gridStacks[(int)(y-153)/18*3+(int)(x-8)/18];
+        if(in(x,y,112,166,26,26))return output;
+        int slot=in(x,y,8,222,162,54)?9+(int)(y-222)/18*9+(int)(x-8)/18:in(x,y,8,280,162,18)?(int)(x-8)/18:-1;
+        return slot<0?ItemStack.EMPTY:minecraft.player.getInventory().getItem(slot);
+    }
     private void send(String action){send(action,null);}
     private void send(String action,JsonObject extras){
         if(pending!=0&&!(pendingAction.equals("query")&&!action.equals("query"))){message="请等待服务器确认当前操作";return;}
@@ -93,7 +125,8 @@ public final class NetworkScreen extends Screen {
         try{var r=JsonParser.parseString(json).getAsJsonObject();if(r.get("seq").getAsLong()!=pending)return;pending=0;
             String status=r.get("message").getAsString();if(!status.equals("已同步")||message.startsWith("正在")||message.startsWith("通信"))message=status;
             if(r.has("error")){if(!status.equals(lastError))minecraft.player.sendSystemMessage(Component.literal(status));lastError=status;}else lastError="";
-            if(r.has("error")||queryDirty)return;
+            if(r.has("error"))return;
+            if(r.has("template")){var keys=new ArrayList<String>();r.getAsJsonArray("template").forEach(k->keys.add(k.getAsString()));setGrid(keys);queryDirty=false;}else if(queryDirty)return;
             network=r.get("network").getAsString();page=r.get("page").getAsInt();pages=r.get("pages").getAsInt();
             stats=r.get("types").getAsString()+" 种  "+(page+1)+"/"+pages+" 页  "+(savedSort.equals("name")?"名称":"数量")+(savedDescending?"↓":"↑");
             rows.clear();for(var v:r.getAsJsonArray("rows")){var row=v.getAsJsonObject();var grid=new ArrayList<String>();
@@ -103,7 +136,7 @@ public final class NetworkScreen extends Screen {
             output=key.isEmpty()?ItemStack.EMPTY:ItemKeys.decode(key,minecraft.level.registryAccess()).copyWithCount(r.get("gridOutputCount").getAsInt());
         }catch(RuntimeException e){pending=0;message="数据解析失败："+e.getMessage();}
     }
-    @Override public void tick(){
+    @Override protected void containerTick(){
         ticks++;if(debounce>0)debounce--;if(pending!=0&&System.currentTimeMillis()-sentAt>5000){pending=0;message="通信超时：结果未知，请查询库存；不会自动重试存取";}
         if(pending==0&&((queryDirty&&debounce==0)||ticks%40==0))send("query");
     }
@@ -120,7 +153,9 @@ public final class NetworkScreen extends Screen {
         }catch(RuntimeException ex){message=ex.getMessage();}
     }
     @Override public boolean mouseClicked(MouseButtonEvent e,boolean twice){
-        double x=lx(e.x()),y=ly(e.y());if(super.mouseClicked(local(e),twice))return true;
+        double x=lx(e.x()),y=ly(e.y());
+        for(var child:children())if(child.mouseClicked(local(e),twice)){setFocused(child);if(e.button()==1)setDragging(true);return true;}
+        setFocused(null);
         if(pending!=0&&!pendingAction.equals("query"))return false;if(e.button()!=1&&e.button()!=3)return false;
         if(in(x,y,8,27,162,108)){int i=(int)(y-27)/18*9+(int)(x-8)/18;
             String key="";if(i<rows.size()){var row=rows.get(i);key=row.key;selected=key;template=key;
@@ -140,10 +175,12 @@ public final class NetworkScreen extends Screen {
         if(slot>=0){click("inventory",slot,"",e);return true;}
         if(in(x,y,173,27,7,108)){page=Math.clamp((int)((y-27)*pages/108),0,pages-1);queryDirty=true;return true;}return false;
     }
-    @Override public boolean mouseReleased(MouseButtonEvent e){return super.mouseReleased(local(e));}
-    @Override public boolean mouseDragged(MouseButtonEvent e,double x,double y){return super.mouseDragged(local(e),x/scale,y/scale);}
+    @Override public boolean mouseReleased(MouseButtonEvent e){setDragging(false);return getFocused()!=null&&getFocused().mouseReleased(local(e));}
+    @Override public boolean mouseDragged(MouseButtonEvent e,double x,double y){return getFocused()!=null&&getFocused().mouseDragged(local(e),x/scale,y/scale);}
     @Override public void mouseMoved(double x,double y){super.mouseMoved(lx(x),ly(y));}
-    @Override public boolean mouseScrolled(double x,double y,double a,double b){if(in(lx(x),ly(y),8,27,172,108)&&pending==0){page(b>0?-1:1);return true;}return super.mouseScrolled(lx(x),ly(y),a,b);}
+    @Override public boolean mouseScrolled(double x,double y,double a,double b){if(in(lx(x),ly(y),8,27,172,108)&&pending==0){page(b>0?-1:1);return true;}return false;}
+    @Override public boolean keyPressed(KeyEvent e){if(e.key()==InputConstants.KEY_ESCAPE){onClose();return true;}return getFocused()!=null&&getFocused().keyPressed(e);}
+    @Override public void onClose(){minecraft.gui.setScreen(null);}
     static void bevel(GuiGraphicsExtractor g,int x,int y,int w,int h,boolean inset){
         g.fill(x,y,x+w,y+h,inset?0xFF8B8B8B:0xFFC6C6C6);int light=inset?0xFF373737:0xFFFFFFFF,dark=inset?0xFFFFFFFF:0xFF555555;
         g.fill(x,y,x+w,y+1,light);g.fill(x,y,x+1,y+h,light);g.fill(x,y+h-1,x+w,y+h,dark);g.fill(x+w-1,y,x+w,y+h,dark);
@@ -155,36 +192,46 @@ public final class NetworkScreen extends Screen {
         }else g.itemDecorations(font,stack,x,y);
     }
     @Override public void extractRenderState(GuiGraphicsExtractor g,int mouseX,int mouseY,float delta){
-        g.fill(0,0,width,height,0xA0101010);double mx=lx(mouseX),my=ly(mouseY);List<Component> tooltip=null;
+        g.fill(0,0,width,height,0xA0101010);double mx=lx(mouseX),my=ly(mouseY);List<Component> tooltip=null;String hoveredCount=null;
         g.pose().pushMatrix();g.pose().translate(originX,originY).scale(scale);g.fill(-2,-2,PANEL_WIDTH+2,PANEL_HEIGHT+2,0xFF181818);bevel(g,0,0,PANEL_WIDTH,PANEL_HEIGHT,false);
         g.text(font,recipes?"物品目录":"投影网络",8,11,0xFF404040,false);
         for(int i=0;i<Protocol.PAGE_SIZE;i++){int x=8+i%9*18,y=27+i/9*18;bevel(g,x,y,18,18,true);
             if(i<rows.size()){var row=rows.get(i);if(row.key.equals(selected))g.fill(x+1,y+1,x+17,y+17,0xFFB6C8E5);item(g,row.stack,x+1,y+1,row.count);
-                if(in(mx,my,x,y,18,18)){g.fill(x+1,y+1,x+17,y+17,0x40FFFFFF);tooltip=new ArrayList<>(Screen.getTooltipFromItem(minecraft,row.stack));tooltip.add(Component.literal("库存数量："+row.count));tooltip.add(Component.literal(row.detail));tooltip.add(Component.literal("左键取一组，右键取半组；持物点击存入；Shift 快速转移"));if(!row.grid.isEmpty())tooltip.add(Component.literal("Alt + 左键填入3×3模板"));}}}
+                if(in(mx,my,x,y,18,18)){g.fill(x+1,y+1,x+17,y+17,0x40FFFFFF);tooltip=Screen.getTooltipFromItem(minecraft,row.stack);hoveredCount=row.count;}}}
         bevel(g,173,27,7,108,true);int thumb=pages<=1?104:Math.max(8,104/pages),ty=29+(pages<=1?0:page*(104-thumb)/(pages-1));bevel(g,175,ty,3,thumb,false);
         g.text(font,font.plainSubstrByWidth(stats,168),8,138,0xFF404040,false);
         for(int i=0;i<9;i++){int x=8+i%3*18,y=153+i/3*18;bevel(g,x,y,18,18,true);item(g,gridStacks[i],x+1,y+1,null);
-            if(in(mx,my,x,y,18,18))tooltip=List.of(Component.literal(gridStacks[i].isEmpty()?"合成模板：点击设置；右键清空":gridStacks[i].getHoverName().getString()+"（模板，不占用物品）"));}
+            if(in(mx,my,x,y,18,18)&&!gridStacks[i].isEmpty())tooltip=Screen.getTooltipFromItem(minecraft,gridStacks[i]);}
         g.fill(77,178,95,183,0xFF8B8B8B);for(int i=0;i<8;i++)g.fill(94+i,173+i,95+i,188-i,0xFF8B8B8B);
         bevel(g,112,166,26,26,true);item(g,output,117,171,Integer.toString(output.getCount()));
-        if(in(mx,my,112,166,26,26)&&!output.isEmpty()){tooltip=new ArrayList<>(Screen.getTooltipFromItem(minecraft,output));tooltip.add(Component.literal("左键取一次产量，右键取1件；Shift 送入背包"));}
+        if(in(mx,my,112,166,26,26)&&!output.isEmpty())tooltip=Screen.getTooltipFromItem(minecraft,output);
         g.text(font,"缺货自动补齐",70,199,0xFF666666,false);g.text(font,"物品栏",8,211,0xFF404040,false);
         for(int i=0;i<36;i++){int x=8+i%9*18,y=i<9?280:222+(i/9-1)*18;bevel(g,x,y,18,18,true);var stack=minecraft.player.getInventory().getItem(i);item(g,stack,x+1,y+1,null);
-            if(in(mx,my,x,y,18,18)&&!stack.isEmpty()){tooltip=new ArrayList<>(Screen.getTooltipFromItem(minecraft,stack));tooltip.add(Component.literal("左键拿放 / 交换；右键拆半 / 放1件；Shift 存入网络"));}}
-        super.extractRenderState(g,(int)mx,(int)my,delta);for(var tip:tips.entrySet())if(tip.getKey().isMouseOver(mx,my))tooltip=List.of(Component.literal(tip.getValue()));
+            if(in(mx,my,x,y,18,18)&&!stack.isEmpty())tooltip=Screen.getTooltipFromItem(minecraft,stack);}
+        search.extractRenderState(g,(int)mx,(int)my,delta);for(var button:actions)button.extractRenderState(g,(int)mx,(int)my,delta);for(var tip:tips.entrySet())if(tip.getKey().isMouseOver(mx,my))tooltip=List.of(Component.literal(tip.getValue()));
         g.pose().popMatrix();
+        // Viewers inject their foreground drawing into this vanilla hook. The presentation menu
+        // has no carried stack; draw the real inventory cursor ourselves after their overlay.
+        super.extractCarriedItem(g,mouseX,mouseY);
         var carried=minecraft.player.inventoryMenu.getCarried();
         if(!carried.isEmpty()){g.item(carried,mouseX-8,mouseY-8);g.itemDecorations(font,carried,mouseX-8,mouseY-8);return;}
-        if(tooltip!=null)g.setComponentTooltipForNextFrame(font,tooltip,mouseX,mouseY);
+        if(tooltip!=null&&hoveredCount!=null){
+            var lines=new ArrayList<ClientTooltipComponent>();tooltip.forEach(line->lines.add(ClientTooltipComponent.create(line.getVisualOrderText())));
+            // Wrap very large exact integers without shortening or losing any digits.
+            String countText="库存数量："+hoveredCount;int maxWidth=Math.max(32,Math.min(240,width-24));
+            int start=0;while(start<countText.length()){int end=start+1;while(end<countText.length()&&font.width(countText.substring(start,end+1))*StockCountTooltip.SIZE<=maxWidth)end++;
+                lines.add(new StockCountTooltip(countText.substring(start,end)));start=end;}
+            g.nextStratum();g.tooltip(font,lines,mouseX,mouseY,DefaultTooltipPositioner.INSTANCE,null,true);
+        }else if(tooltip!=null)g.setComponentTooltipForNextFrame(font,tooltip,mouseX,mouseY);
     }
     @Override public void removed(){
-        super.removed();
+        // Do not call AbstractContainerScreen.removed: this is not a physical server menu.
         if(minecraft.player!=null&&minecraft.player.containerMenu==minecraft.player.inventoryMenu&&ClientPlayNetworking.canSend(Protocol.Close.TYPE))
             ClientPlayNetworking.send(new Protocol.Close());
     }
     @Override public boolean isPauseScreen(){return false;}
     private static String compact(String number){
         BigInteger n=new BigInteger(number);if(n.compareTo(BigInteger.valueOf(1000))<0)return number;String[] units={"","k","M","G","T","P","E"};int group=(number.length()-1)/3;
-        if(group>=units.length)return number.charAt(0)+"e"+(number.length()-1);int whole=number.length()-group*3;return number.substring(0,whole)+(whole==1?"."+number.charAt(whole):"")+units[group];
+        if(group>=units.length)return number.charAt(0)+"e"+(number.length()-1);int whole=number.length()-group*3;return number.substring(0,whole)+(number.charAt(whole)!='0'?"."+number.charAt(whole):"")+units[group];
     }
 }
