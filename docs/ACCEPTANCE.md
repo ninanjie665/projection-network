@@ -1,5 +1,9 @@
 # 实际验收记录
 
+## 2026-10-22 rc.3.2 仓库数字30%字号
+
+按用户要求将仓库格子数量缩至初始字号的30%，保持右下角对齐，悬停完整数量沿用原样。assemble构建通过，日志verification/rc3.2-small-count.log；本次未重复客户端回归。已更新用户指定实例mods目录，旧rc.3.1备份至实例projection-network-mod-backups/rc3.2-20261022。
+
 ## 2026-10-22 rc.3.1 仓库数量字号
 
 将仓库格子右下角数量字号上限从100%降至70%，底边和右边保持对齐。悬停完整数量及其他区域物品数量沿用原样。执行assemble、带JEI客户端交互回归并检查实际截图，日志为verification/rc3.1-small-count.log，截图为screenshots/rc3.1/exact-stock-tooltip.png。此更新仅调整显示。

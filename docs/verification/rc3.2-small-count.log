@@ -1,0 +1,33 @@
+Picked up JAVA_TOOL_OPTIONS: -Djdk.net.unixdomain.tmpdir=E:/mymod/projection-network/.tools/tmp
+
+> Configure project :
+Fabric Loom: 1.17.21
+
+> Task :compileJava
+E:\mymod\projection-network\src\main\java\dev\projectionnetwork\compat\jei\ProjectionJeiPlugin.java:44: 警告: [removal] IRecipeTransferHandler 中的 transferRecipe(C,R,IRecipeSlotsView,Player,boolean,boolean) 已过时, 且标记为待删除
+            public IRecipeTransferError transferRecipe(NetworkViewMenu menu,RecipeHolder<CraftingRecipe> recipe,IRecipeSlotsView slots,Player player,boolean max,boolean transfer){
+                                        ^
+  其中, C,R是类型变量:
+    C扩展已在接口 IRecipeTransferHandler中声明的AbstractContainerMenu
+    R扩展已在接口 IRecipeTransferHandler中声明的Object
+注: 某些输入文件使用或覆盖了已过时的 API。
+注: 有关详细信息, 请使用 -Xlint:deprecation 重新编译。
+1 个警告
+
+> Task :processResources
+> Task :classes
+> Task :processIncludeJars UP-TO-DATE
+> Task :jar
+> Task :sourcesJar
+> Task :assemble
+
+[Incubating] Problems report is available at: file:///E:/mymod/projection-network/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.5.0/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 3s
+5 actionable tasks: 4 executed, 1 up-to-date

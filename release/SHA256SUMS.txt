@@ -5,4 +5,6 @@ bebd5fd99ecfd34ea8b3b6c0aefe35b0c7cc9141b98e526782a1df782122f8cd  projection-net
 4e06fc6cf72921a4aecc6cee86a50c65c0a8411527cd321e460baf66806dd8b3  projection-network-1.0.0-rc.3-sources.jar
 9494023820ce032a10be8bf705da945cb2b8d5f6aab29bec298a5eea3c0d8e65  projection-network-1.0.0-rc.3.1-sources.jar
 0fe8a73f5cd0f96412648cbb4ab33a0d92d9ff4f0116f71d5771748263ed08f5  projection-network-1.0.0-rc.3.1.jar
+133d6ac264e2ab1c78aab78d6554783d42ac8792a09c2a94610546aed948dbf6  projection-network-1.0.0-rc.3.2-sources.jar
+02bb7878fac0c1256c04785471364abed202e0374ba31e2c854bdc94ac6fe833  projection-network-1.0.0-rc.3.2.jar
 49220129180db07c4375037dad975849c9430263a4b009ac7d5b5a8af59a5db3  projection-network-1.0.0-rc.3.jar

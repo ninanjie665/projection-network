@@ -199,7 +199,7 @@ public final class NetworkScreen extends AbstractContainerScreen<NetworkViewMenu
         g.pose().pushMatrix();g.pose().translate(originX,originY).scale(scale);g.fill(-2,-2,PANEL_WIDTH+2,PANEL_HEIGHT+2,0xFF181818);bevel(g,0,0,PANEL_WIDTH,PANEL_HEIGHT,false);
         g.text(font,recipes?"物品目录":"投影网络",8,11,0xFF404040,false);
         for(int i=0;i<Protocol.PAGE_SIZE;i++){int x=8+i%9*18,y=27+i/9*18;bevel(g,x,y,18,18,true);
-            if(i<rows.size()){var row=rows.get(i);if(row.key.equals(selected))g.fill(x+1,y+1,x+17,y+17,0xFFB6C8E5);item(g,row.stack,x+1,y+1,row.count,0.7f);
+            if(i<rows.size()){var row=rows.get(i);if(row.key.equals(selected))g.fill(x+1,y+1,x+17,y+17,0xFFB6C8E5);item(g,row.stack,x+1,y+1,row.count,0.3f);
                 if(in(mx,my,x,y,18,18)){g.fill(x+1,y+1,x+17,y+17,0x40FFFFFF);tooltip=Screen.getTooltipFromItem(minecraft,row.stack);hoveredCount=row.count;}}}
         bevel(g,173,27,7,108,true);int thumb=pages<=1?104:Math.max(8,104/pages),ty=29+(pages<=1?0:page*(104-thumb)/(pages-1));bevel(g,175,ty,3,thumb,false);
         g.text(font,font.plainSubstrByWidth(stats,168),8,138,0xFF404040,false);
