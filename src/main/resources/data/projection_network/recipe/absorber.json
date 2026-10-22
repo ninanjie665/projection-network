@@ -1,17 +1,17 @@
 {
-  "key": {
-    "H": "minecraft:hopper",
-    "R": "minecraft:redstone",
-    "E": "minecraft:ender_pearl",
-    "I": "minecraft:iron_ingot"
-  },
-  "result": {
-    "id": "projection_network:absorber"
-  },
   "pattern": [
     "III",
     "HEH",
     "IRI"
   ],
-  "type": "minecraft:crafting_shaped"
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "H": "minecraft:hopper",
+    "E": "minecraft:ender_pearl",
+    "R": "minecraft:redstone"
+  },
+  "type": "minecraft:crafting_shaped",
+  "result": {
+    "id": "projection_network:absorber"
+  }
 }

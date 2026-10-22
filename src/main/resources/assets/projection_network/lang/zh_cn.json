@@ -1,7 +1,8 @@
 {
-  "key.projection_network.open": "打开投影网络",
-  "item.projection_network.network_core": "投影网络核心",
+  "key.categories.projection_network.keys": "投影网络",
   "block.projection_network.exporter": "投影网络输出器",
   "block.projection_network.absorber": "投影网络吸收器",
-  "key.categories.projection_network.keys": "投影网络"
+  "itemGroup.projection_network": "投影网络",
+  "item.projection_network.network_core": "投影网络核心",
+  "key.projection_network.open": "打开投影网络"
 }

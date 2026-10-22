@@ -2,6 +2,7 @@ package dev.projectionnetwork.client;
 
 import dev.projectionnetwork.ProjectionNetwork;
 import dev.projectionnetwork.network.Protocol;
+import dev.projectionnetwork.network.MachineProtocol;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
@@ -17,6 +18,11 @@ public final class ProjectionClient implements ClientModInitializer {
         });
         ClientPlayNetworking.registerGlobalReceiver(Protocol.Response.TYPE, (payload, context) -> {
             if (context.client().gui.screen() instanceof NetworkScreen screen) screen.receive(payload.json());
+        });
+        ClientPlayNetworking.registerGlobalReceiver(MachineProtocol.State.TYPE, (payload, context) -> {
+            var state=com.google.gson.JsonParser.parseString(payload.json()).getAsJsonObject();
+            if(state.has("open")&&state.get("open").getAsBoolean())context.client().gui.setScreen(new MachineScreen(payload.json()));
+            else if(context.client().gui.screen() instanceof MachineScreen screen)screen.receive(payload.json());
         });
     }
 }

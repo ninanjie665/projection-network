@@ -17,6 +17,8 @@ import java.util.UUID;
 public final class MachineEntity extends BlockEntity {
     public UUID owner, network;
     public String filter = "", status = "等待绑定";
+    public boolean enabled = true;
+    public int radius = 4, outputLimit = 64;
     private long lastErrorLog;
     public MachineEntity(BlockPos pos, BlockState state) { super(ProjectionNetwork.MACHINE_TYPE, pos, state); }
     @Override protected void saveAdditional(ValueOutput output) {
@@ -24,17 +26,26 @@ public final class MachineEntity extends BlockEntity {
         if (owner != null) output.putString("owner", owner.toString());
         if (network != null) output.putString("network", network.toString());
         output.putString("filter", filter);
+        output.putBoolean("enabled", enabled);
+        output.putInt("radius", radius);
+        output.putInt("outputLimit", outputLimit);
     }
     @Override protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
         try { owner = input.getString("owner").map(UUID::fromString).orElse(null); network = input.getString("network").map(UUID::fromString).orElse(null); }
         catch (IllegalArgumentException e) { owner = null; network = null; ProjectionNetwork.LOG.error("Invalid machine binding at {}", worldPosition, e); }
         filter = input.getStringOr("filter", "");
+        enabled = input.getBooleanOr("enabled", true);
+        radius = Math.clamp(input.getIntOr("radius", 4), 1, 8);
+        outputLimit = Math.clamp(input.getIntOr("outputLimit", 64), 1, 64);
     }
     public static void tick(Level level, BlockPos pos, BlockState state, MachineEntity machine) {
-        if (machine.owner == null || machine.network == null || Math.floorMod(level.getGameTime() + pos.asLong(), 10) != 0) return;
+        if (!machine.enabled) { machine.status = "已停用"; return; }
+        if (machine.owner == null || machine.network == null) { machine.status = "等待绑定"; return; }
+        if (Math.floorMod(level.getGameTime() + pos.asLong(), 10) != 0) return;
         try {
             var repository = NetworkRepository.get(level.getServer());
+            if(!repository.available()){machine.status=repository.unavailableReason();return;}
             var network = repository.authorized(machine.network, machine.owner);
             if (((MachineBlock)state.getBlock()).exporter) machine.output(level, pos, state, repository, network);
             else machine.absorb(level, pos, repository, network);
@@ -47,7 +58,7 @@ public final class MachineEntity extends BlockEntity {
     }
     private void absorb(Level level, BlockPos pos, NetworkRepository repository, NetworkRepository.Network network) {
         int processed = 0;
-        for (var entity : level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(4), e -> e.isAlive() && !e.getItem().isEmpty())) {
+        for (var entity : level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(radius), e -> e.isAlive() && !e.getItem().isEmpty())) {
             if (++processed > 64) break;
             var stack = entity.getItem();
             String key = ItemKeys.of(stack, level.registryAccess());
@@ -65,7 +76,7 @@ public final class MachineEntity extends BlockEntity {
         for (var entry : stock.entrySet()) {
             if (!filter.isEmpty() && !filter.equals(entry.getKey())) continue;
             var stack = ItemKeys.decode(entry.getKey(), level.registryAccess());
-            long wanted = entry.getValue().min(BigInteger.valueOf(stack.getMaxStackSize())).longValueExact();
+            long wanted = entry.getValue().min(BigInteger.valueOf(Math.min(outputLimit, stack.getMaxStackSize()))).longValueExact();
             try (var transfer = Transaction.openOuter(); var tx = network.inventory().begin()) {
                 long accepted = target.insert(ItemVariant.of(stack), wanted, transfer);
                 if (accepted == 0) continue;

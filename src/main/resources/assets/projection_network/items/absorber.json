@@ -1,6 +1,6 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "projection_network:block/absorber"
+    "model": "projection_network:block/absorber",
+    "type": "minecraft:model"
   }
 }

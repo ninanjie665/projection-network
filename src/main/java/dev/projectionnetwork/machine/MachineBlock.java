@@ -3,6 +3,8 @@ package dev.projectionnetwork.machine;
 import com.mojang.serialization.MapCodec;
 import dev.projectionnetwork.ProjectionNetwork;
 import dev.projectionnetwork.storage.*;
+import dev.projectionnetwork.network.MachineProtocol;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.core.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.*;
@@ -48,13 +50,11 @@ public final class MachineBlock extends BaseEntityBlock {
         if (!(level.getBlockEntity(pos) instanceof MachineEntity machine)) return InteractionResult.PASS;
         if (!player.getUUID().equals(machine.owner)) { player.sendSystemMessage(Component.literal("只有放置者可以配置这台机器")); return InteractionResult.FAIL; }
         try {
-            machine.network = NetworkRepository.get(level.getServer()).bound(player.getUUID()).id();
             if (player.isShiftKeyDown()) {
                 var next = Direction.values()[(state.getValue(FACING).ordinal() + 1) % Direction.values().length];
                 level.setBlock(pos, state.setValue(FACING, next), 3);
-            } else if (exporter) machine.filter = stack.isEmpty() ? "" : ItemKeys.of(stack, level.registryAccess());
+            } else if (player instanceof ServerPlayer serverPlayer) MachineProtocol.open(serverPlayer, machine);
             machine.setChanged();
-            player.sendSystemMessage(Component.literal("已绑定；方向 " + level.getBlockState(pos).getValue(FACING) + (exporter ? "；过滤 " + (machine.filter.isEmpty() ? "任意物品" : stack.getHoverName().getString()) : "；半径4格/每10tick") + "；状态 " + machine.status));
         } catch (RuntimeException e) { player.sendSystemMessage(Component.literal(e.getMessage())); }
         return InteractionResult.SUCCESS;
     }

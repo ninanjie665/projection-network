@@ -40,6 +40,7 @@ Fabric API与26.3类签名通过已安装对应版本JAR、Gradle依赖和javap�
 | 鼠标交互 | storage/ContainerInteraction.java | 原版carried stack与PICKUP；物品数量/组件摘要拒绝过期点击；关闭/断连/死亡结算 |
 | 机器 | machine/MachineBlock.java / MachineEntity.java | 局部有界轮询；目标区块检查；Fabric ItemStorage事务；过滤/方向/权限 |
 | 协议 | network/Protocol.java / QueryOptions.java | 服务端归属验证、递增序号、每20tick最多40请求、分页/缓存/排序 |
+| 机器配置 | network/MachineProtocol.java / client/MachineScreen.java | 开窗令牌、递增序号、20请求/20tick；所有者/存活/非旁观/同维度/8格/原实体校验 |
 | 客户端 | client/ProjectionClient.java / NetworkScreen.java | N键，9×6库存、3×3模板、背包、名称/数量排序；等比缩放输入 |
 | 递归合成 | crafting/CraftingService.java | 当前实际RecipeManager；材料选择/递归/循环防护/批次回滚/剩余物 |
 | 特殊配方工作台 | crafting/GridCraftingService.java | 精确3×3输入匹配、assemble、getRemainingItems；结果直接入库 |
@@ -64,3 +65,11 @@ Fabric API与26.3类签名通过已安装对应版本JAR、Gradle依赖和javap�
 - 不用int/long累计网络数量；不将固定槽位容器当成无限仓库。
 - 不把单人和mock-player测试解释为真实多人安全认证。
 - 不用参考模组的容量概念、终端依赖或维度副本替代本任务要求。
+
+## rc.2配置与资源
+
+机器配置写入方块实体ValueOutput/ValueInput；旧存档默认启用、范围4、每轮64，加载时范围限制在1..8、数量限制在1..64。改变方向写入原版BlockState。过滤由服务器读取真实背包槽位生成精确组件键，客户端不提交物品键，也不消费过滤模板物品。会话在关闭、断连或停服时清除，超过60秒无请求失效。
+
+创造分类使用FabricCreativeModeTab，收录三个当前物品。JSON模型关联工程自制32×32像素贴图，方块图标使用同一模型；资源定义由tools/Generate-Resources.ps1重建，像素画由tools/Generate-Art.py（Python和Pillow）重建。没有使用第三方图标或付费图片生成服务。
+
+仓库面板184×304，底部结束于快捷栏下方。成功存取结果和网络编号不再绘制，重复相同错误不会持续刷聊天；服务器暂停保护仍有效。恢复说明参见RECOVERY.md。

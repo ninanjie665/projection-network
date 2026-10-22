@@ -21,19 +21,26 @@ public final class NetworkRepository {
     private final Path file;
     private final Path sessionMarker;
     private boolean dirty;
+    private String unavailableReason;
 
     private NetworkRepository(MinecraftServer server) {
         file = server.getWorldPath(LevelResource.ROOT).resolve("projection-network/networks.json");
         sessionMarker=file.resolveSibling("session-active.json");
-        if(Files.exists(sessionMarker)) throw new IllegalStateException("Projection Network detected an unclean shutdown. Refusing network access because player/chunk/network saves may differ. Preserve the full world and restore a consistent complete-world backup; see docs/RECOVERY.md. Marker: "+sessionMarker);
-        load();
         try {
+            if(Files.exists(sessionMarker))throw new IllegalStateException("检测到上次网络未正常关闭，已暂停存取和机器以保护库存。请备份完整世界并核对恢复，勿直接删标记。参见 docs/RECOVERY.md；标记："+sessionMarker);
+            load();
             Files.createDirectories(file.getParent());
             try(var channel=FileChannel.open(sessionMarker,StandardOpenOption.CREATE_NEW,StandardOpenOption.WRITE)){
                 var bytes=ByteBuffer.wrap(("{\"started\":\""+java.time.Instant.now()+"\",\"purpose\":\"unclean-shutdown guard\"}").getBytes(StandardCharsets.UTF_8));
                 while(bytes.hasRemaining())channel.write(bytes);channel.force(true);
             }
-        }catch(IOException e){throw new IllegalStateException("Cannot create network recovery guard",e);}
+        }catch(IOException | RuntimeException e){
+            // A failed repository is retained for this server lifetime. Never retry into an
+            // empty ledger from BEFORE_SAVE, and never prevent vanilla world startup/saving.
+            unavailableReason="投影网络暂停："+e.getMessage();
+            networks.clear();bindings.clear();dirty=false;
+            dev.projectionnetwork.ProjectionNetwork.LOG.error("{}; original network files preserved",unavailableReason,e);
+        }
     }
     public static NetworkRepository get(MinecraftServer server) {
         if (!server.isSameThread()) throw new IllegalStateException("Network access outside server thread");
@@ -42,29 +49,36 @@ public final class NetworkRepository {
     public static void close(MinecraftServer server) {
         var repository = SERVERS.get(server);
         if (repository != null) {
+            if(!repository.available()){SERVERS.remove(server);return;}
             repository.save();
             try{Files.deleteIfExists(repository.sessionMarker);}catch(IOException e){throw new IllegalStateException("Cannot clear network recovery guard",e);}
             SERVERS.remove(server);
         }
     }
     public Network bound(UUID player) {
+        requireAvailable();
         Network network = networks.get(bindings.get(player));
         if (network == null || !network.owner.equals(player)) throw new IllegalStateException("请先右键使用网络核心绑定网络");
         return network;
     }
     public Network authorized(UUID id, UUID owner) {
+        requireAvailable();
         var n = networks.get(id);
         if (n == null || !n.owner.equals(owner)) throw new IllegalStateException("网络不存在或没有访问权限");
         return n;
     }
     public Network createOrBind(UUID player) {
+        requireAvailable();
         if (bindings.containsKey(player)) return bound(player);
         var existing = networks.values().stream().filter(n -> n.owner.equals(player)).findFirst();
         var network = existing.orElseGet(() -> new Network(UUID.randomUUID(), player, new Ledger<>()));
         networks.put(network.id, network); bindings.put(player, network.id); dirty = true;
         return network;
     }
-    public void changed() { dirty = true; }
+    public boolean available(){return unavailableReason==null;}
+    public String unavailableReason(){return unavailableReason;}
+    private void requireAvailable(){if(!available())throw new IllegalStateException(unavailableReason);}
+    public void changed() { requireAvailable();dirty = true; }
     private void load() {
         if (!Files.exists(file)) {
             if (Files.exists(file.resolveSibling("networks.json.bak")))
@@ -96,7 +110,7 @@ public final class NetworkRepository {
         }
     }
     public void save() {
-        if (!dirty) return;
+        if (!available() || !dirty) return;
         var root = new JsonObject(); root.addProperty("format", 1);
         var list = new JsonArray(); root.add("networks", list);
         for (var n : networks.values()) {

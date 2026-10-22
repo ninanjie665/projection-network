@@ -2,6 +2,8 @@ package dev.projectionnetwork;
 
 import dev.projectionnetwork.machine.*;
 import dev.projectionnetwork.network.Protocol;
+import dev.projectionnetwork.network.MachineProtocol;
+import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
 import dev.projectionnetwork.storage.NetworkRepository;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -27,6 +29,7 @@ public final class ProjectionNetwork implements ModInitializer {
         @Override public InteractionResult use(Level level, Player player, InteractionHand hand) {
             if (!level.isClientSide()) {
                 var repository = NetworkRepository.get(level.getServer());
+                if(!repository.available()){player.sendSystemMessage(Component.literal(repository.unavailableReason()));return InteractionResult.FAIL;}
                 var network = repository.createOrBind(player.getUUID());
                 player.sendSystemMessage(Component.literal("网络已绑定：" + network.id() + "；按 N 打开仓库"));
                 LOG.info("Player {} bound network {}", player.getUUID(), network.id());
@@ -38,6 +41,11 @@ public final class ProjectionNetwork implements ModInitializer {
     public static final MachineBlock EXPORTER = registerMachine("exporter", true);
     public static final BlockEntityType<MachineEntity> MACHINE_TYPE = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, id("machine"),
             FabricBlockEntityTypeBuilder.create(MachineEntity::new, ABSORBER, EXPORTER).build());
+    public static final CreativeModeTab TAB = Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, id("main"),
+            FabricCreativeModeTab.builder().title(Component.translatable("itemGroup.projection_network"))
+                    .icon(() -> new ItemStack(CORE)).displayItems((parameters, entries) -> {
+                        entries.accept(CORE); entries.accept(ABSORBER); entries.accept(EXPORTER);
+                    }).build());
     public static Identifier id(String path) { return Identifier.fromNamespaceAndPath(ID, path); }
     private static Item.Properties itemProperties(String name) { return new Item.Properties().setId(ResourceKey.create(Registries.ITEM, id(name))); }
     private static MachineBlock registerMachine(String name, boolean exporter) {
@@ -48,7 +56,12 @@ public final class ProjectionNetwork implements ModInitializer {
     }
     @Override public void onInitialize() {
         Protocol.register();
+        MachineProtocol.register();
         ServerLifecycleEvents.SERVER_STARTED.register(NetworkRepository::get);
+        net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.JOIN.register((handler,sender,server)->{
+            var repository=NetworkRepository.get(server);
+            if(!repository.available())handler.player.sendSystemMessage(Component.literal(repository.unavailableReason()));
+        });
         ServerLifecycleEvents.BEFORE_SAVE.register((server, flush, force) -> NetworkRepository.get(server).save());
         // Remove the crash guard only after vanilla has finished saving players and chunks.
         ServerLifecycleEvents.SERVER_STOPPED.register(NetworkRepository::close);

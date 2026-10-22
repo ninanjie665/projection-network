@@ -1,6 +1,6 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "projection_network:item/network_core"
+    "model": "projection_network:item/network_core",
+    "type": "minecraft:model"
   }
 }

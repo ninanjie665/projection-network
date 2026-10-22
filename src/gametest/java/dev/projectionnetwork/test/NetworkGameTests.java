@@ -19,6 +19,64 @@ import java.math.BigInteger;
 import java.util.*;
 
 public class NetworkGameTests {
+    @GameTest public void machineConfigurationPermissionsBoundsAndPersistence(GameTestHelper helper){
+        var level=helper.getLevel();var p=helper.makeMockServerPlayerInLevel();
+        var pos=helper.absolutePos(new BlockPos(1,2,1));
+        p.teleportTo(level,pos.getX()+0.5,pos.getY()+1,pos.getZ()+0.5,Set.of(),0,0,true);
+        var n=NetworkRepository.get(level.getServer()).createOrBind(p.getUUID());
+        level.setBlockAndUpdate(pos,ProjectionNetwork.EXPORTER.defaultBlockState());
+        var m=(MachineEntity)level.getBlockEntity(pos);m.owner=p.getUUID();
+        var filter=new ItemStack(Items.DIAMOND,7);filter.set(DataComponents.CUSTOM_NAME,Component.literal("exact filter"));p.getInventory().setItem(4,filter);
+        dev.projectionnetwork.network.MachineProtocol.configure(p,m,"bind",0);
+        dev.projectionnetwork.network.MachineProtocol.configure(p,m,"filter",4);
+        dev.projectionnetwork.network.MachineProtocol.configure(p,m,"limit",3);
+        dev.projectionnetwork.network.MachineProtocol.configure(p,m,"direction",Direction.EAST.ordinal());
+        dev.projectionnetwork.network.MachineProtocol.configure(p,m,"enabled",0);
+        check(m.network.equals(n.id())&&!m.enabled&&m.outputLimit==3&&p.getInventory().getItem(4).getCount()==7,"Configuration consumed items or failed");
+        check(m.filter.equals(ItemKeys.of(filter,p.registryAccess())),"Filter lost exact components");
+        var saved=m.saveWithFullMetadata(level.registryAccess());
+        var loaded=(MachineEntity)net.minecraft.world.level.block.entity.BlockEntity.loadStatic(pos,m.getBlockState(),saved,level.registryAccess());
+        check(loaded!=null&&!loaded.enabled&&loaded.outputLimit==3&&loaded.owner.equals(p.getUUID())&&loaded.network.equals(n.id())&&loaded.filter.equals(m.filter),"Machine configuration not persisted");
+        for(int value:new int[]{-1,0,65}){boolean rejected=false;try{dev.projectionnetwork.network.MachineProtocol.configure(p,m,"limit",value);}catch(IllegalArgumentException expected){rejected=true;}check(rejected&&m.outputLimit==3,"Invalid limit accepted");}
+        var owner=m.owner;m.owner=UUID.randomUUID();boolean rejected=false;
+        try{dev.projectionnetwork.network.MachineProtocol.configure(p,m,"enabled",1);}catch(IllegalStateException expected){rejected=true;}
+        check(rejected&&!m.enabled,"Foreign configuration accepted");m.owner=owner;
+        p.teleportTo(level,pos.getX()+30,pos.getY(),pos.getZ(),Set.of(),0,0,true);rejected=false;
+        try{dev.projectionnetwork.network.MachineProtocol.configure(p,m,"clear",0);}catch(IllegalStateException expected){rejected=true;}
+        check(rejected&&!m.filter.isEmpty(),"Remote configuration accepted");helper.succeed();
+    }
+    @GameTest(maxTicks=100,padding=10) public void machineEnabledRangeAndOutputLimit(GameTestHelper helper){
+        var level=helper.getLevel();var n=fresh(helper);add(helper,n,Items.EMERALD,20);add(helper,n,Items.DIAMOND,8);
+        var pos=helper.absolutePos(new BlockPos(1,2,1));
+        level.setBlockAndUpdate(pos,ProjectionNetwork.EXPORTER.defaultBlockState().setValue(MachineBlock.FACING,Direction.EAST));
+        level.setBlockAndUpdate(pos.east(),Blocks.BARREL.defaultBlockState());
+        var m=(MachineEntity)level.getBlockEntity(pos);m.owner=n.owner();m.network=n.id();m.enabled=false;m.outputLimit=3;m.filter=ItemKeys.of(new ItemStack(Items.EMERALD),level.registryAccess());
+        var aPos=pos.offset(0,0,5);level.setBlockAndUpdate(aPos,ProjectionNetwork.ABSORBER.defaultBlockState());
+        var a=(MachineEntity)level.getBlockEntity(aPos);a.owner=n.owner();a.network=n.id();a.radius=1;
+        var entity=new ItemEntity(level,aPos.getX()+3.5,aPos.getY()+0.5,aPos.getZ()+0.5,new ItemStack(Items.IRON_INGOT,5));entity.setNoGravity(true);entity.setDeltaMovement(0,0,0);level.addFreshEntity(entity);
+        helper.runAfterDelay(15,()->{
+            check(((Container)level.getBlockEntity(pos.east())).isEmpty(),"Disabled exporter moved stock");check(entity.isAlive(),"Absorber ignored configured radius");
+            m.enabled=true;a.radius=4;
+        });
+        helper.runAfterDelay(25,()->{
+            m.enabled=false;
+            var barrel=(Container)level.getBlockEntity(pos.east());check(barrel.getItem(0).is(Items.EMERALD)&&barrel.getItem(0).getCount()==3,"Output limit/filter incorrect");
+        });
+        helper.runAfterDelay(35,()->{check(!entity.isAlive(),"Expanded absorber radius not applied");var stock=NetworkRepository.get(level.getServer()).bound(n.owner()).inventory();
+            check(stock.count(ItemKeys.of(new ItemStack(Items.EMERALD),level.registryAccess())).equals(BigInteger.valueOf(17)),"Limited export debit incorrect");
+            check(stock.count(ItemKeys.of(new ItemStack(Items.DIAMOND),level.registryAccess())).equals(BigInteger.valueOf(8)),"Filter exported another item");
+            check(stock.count(ItemKeys.of(new ItemStack(Items.IRON_INGOT),level.registryAccess())).equals(BigInteger.valueOf(5)),"Range transfer count incorrect");helper.succeed();});
+    }
+    @GameTest public void allModItemsHaveWorkingCraftingRecipes(GameTestHelper helper){
+        var repo=NetworkRepository.get(helper.getLevel().getServer());var n=fresh(helper);
+        add(helper,n,Items.IRON_INGOT,64);add(helper,n,Items.REDSTONE,16);add(helper,n,Items.DIAMOND,2);add(helper,n,Items.ENDER_PEARL,3);add(helper,n,Items.HOPPER,3);add(helper,n,Items.PISTON,1);
+        var crafting=new CraftingService(helper.getLevel());
+        for(var item:List.of(ProjectionNetwork.CORE,ProjectionNetwork.ABSORBER.asItem(),ProjectionNetwork.EXPORTER.asItem())){
+            var recipe=crafting.recipes().stream().filter(r->r.output().is(item)).findFirst().orElseThrow();
+            check(crafting.craft(repo,n,recipe.id(),1,false,false).crafts()==1,"Mod recipe failed");
+            check(n.inventory().count(ItemKeys.of(new ItemStack(item),helper.getLevel().registryAccess())).equals(BigInteger.ONE),"Mod recipe output missing");
+        }helper.succeed();
+    }
     private static void cursorClick(net.minecraft.server.level.ServerPlayer p,NetworkRepository repo,int slot,boolean right,boolean shift){
         ContainerInteraction.validate(p,ContainerInteraction.token(p.inventoryMenu.getCarried(),p.registryAccess()));
         ContainerInteraction.inventory(p,repo,slot,right,shift,ContainerInteraction.token(p.getInventory().getItem(slot),p.registryAccess()));
@@ -208,13 +266,22 @@ public class NetworkGameTests {
         var marker=dir.resolve("session-active.json");var data=dir.resolve("networks.json");String original=java.nio.file.Files.readString(data);
         try{
             java.nio.file.Files.writeString(marker,"simulated unclean shutdown");
-            boolean refused=false;try{NetworkRepository.get(server);}catch(IllegalStateException expected){refused=expected.getMessage().contains("unclean shutdown");}
-            check(refused,"Unclean shutdown was silently accepted");java.nio.file.Files.delete(marker);
+            var paused=NetworkRepository.get(server);check(!paused.available(),"Unclean shutdown was silently accepted");
+            check(paused==NetworkRepository.get(server),"Paused repository was repeatedly reinitialized");
+            boolean refused=false;try{paused.createOrBind(UUID.randomUUID());}catch(IllegalStateException expected){refused=true;}
+            check(refused,"Paused storage allowed creation of empty replacement network");
+            refused=false;try{paused.bound(n.owner());}catch(IllegalStateException expected){refused=true;}
+            check(refused,"Paused storage allowed inventory access");
+            paused.save();NetworkRepository.close(server);
+            check(java.nio.file.Files.readString(marker).equals("simulated unclean shutdown"),"Paused save/close deleted recovery marker");
+            check(java.nio.file.Files.readString(data).equals(original),"Paused save/close overwrote inventory");
+            java.nio.file.Files.delete(marker);
             java.nio.file.Files.writeString(data,"{broken json");refused=false;
-            try{NetworkRepository.get(server);}catch(IllegalStateException expected){refused=expected.getMessage().contains("damaged/incompatible");}
-            check(refused,"Damaged storage was replaced by an empty network");
+            paused=NetworkRepository.get(server);check(!paused.available(),"Damaged storage was replaced by an empty network");
+            paused.save();NetworkRepository.close(server);
             check(java.nio.file.Files.readString(data).equals("{broken json"),"Original damaged data overwritten");
         }finally{
+            NetworkRepository.close(server);
             java.nio.file.Files.deleteIfExists(marker);java.nio.file.Files.writeString(data,original);NetworkRepository.get(server);
         }
         var loaded=NetworkRepository.get(server).bound(n.owner());
