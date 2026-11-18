@@ -7,6 +7,9 @@ import java.util.*;
 public final class Ledger<K> {
     private Map<K, BigInteger> stock = new LinkedHashMap<>();
     private long revision;
+    private final Runnable beforeCommit;
+    public Ledger(){this(()->{});}
+    public Ledger(Runnable beforeCommit){this.beforeCommit=beforeCommit;}
 
     public synchronized BigInteger count(K key) { return stock.getOrDefault(key, BigInteger.ZERO); }
     public synchronized Map<K, BigInteger> snapshot() { return Map.copyOf(stock); }
@@ -71,6 +74,7 @@ public final class Ledger<K> {
             checkOpen();
             synchronized (Ledger.this) {
                 if (baseRevision != revision) throw new ConcurrentModificationException("Inventory changed; retry request");
+                if(!working.isEmpty()||fullSnapshot)beforeCommit.run();
                 if (fullSnapshot) stock = new LinkedHashMap<>();
                 working.forEach((k,v) -> { if (v.signum() == 0) stock.remove(k); else stock.put(k,v); });
                 revision++;

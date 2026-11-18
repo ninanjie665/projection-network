@@ -28,7 +28,7 @@ public class NetworkClientTest implements FabricClientGameTest {
     private static Object field(Object target,String name){try{var f=target.getClass().getDeclaredField(name);f.setAccessible(true);return f.get(target);}catch(ReflectiveOperationException e){throw new AssertionError(e);}}
     private static void machineClick(ClientGameTestContext context,int x,int y){
         context.waitFor(mc->{if(((Long)field(mc.gui.screen(),"pending"))!=0L)return false;var s=mc.gui.screen();
-            int height=(Boolean)field(s,"exporter")?270:244;
+            int height=312;
             float scale=Math.min(1f,Math.min((s.width-8f)/196,(s.height-8f)/height));
             var e=new MouseButtonEvent((s.width-196*scale)/2+x*scale,(s.height-height*scale)/2+y*scale,new MouseButtonInfo(1,0));
             s.mouseClicked(e,false);s.mouseReleased(e);return true;});context.waitTicks(8);context.waitFor(mc->((Long)field(mc.gui.screen(),"pending"))==0L);
@@ -52,6 +52,17 @@ public class NetworkClientTest implements FabricClientGameTest {
             context.getInput().pressKey(InputConstants.KEY_N);context.waitForScreen(NetworkScreen.class);context.waitTicks(40);
             context.runOnClient(mc->{int fields=0;for(var child:mc.gui.screen().children()){if(child instanceof net.minecraft.client.gui.components.EditBox)fields++;if(child instanceof net.minecraft.client.gui.components.Button button&&List.of("合成","预览","递归开","递归关","取","存","全","批","+","−").contains(button.getMessage().getString()))throw new IllegalStateException("Removed transfer button is still visible");}if(fields!=1)throw new IllegalStateException("Quantity box still present");});
             context.waitTicks(100);context.takeScreenshot("network-before-deposit");
+            if(net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("itemscroller")){
+                var pixel=context.computeOnClient(mc->{var s=mc.gui.screen();float z=(Float)field(s,"scale");
+                    return new double[]{((Float)field(s,"originX")+14*z)*mc.getWindow().getWidth()/s.width,
+                        ((Float)field(s,"originY")+287*z)*mc.getWindow().getHeight()/s.height};});
+                context.getInput().setCursorPos(pixel[0],pixel[1]);context.waitTicks(3);
+                for(int delta:new int[]{1,-1}){
+                    context.getInput().scroll(delta);context.waitTicks(12);
+                    context.runOnClient(mc->{int count=mc.player.getInventory().getItem(0).getCount();
+                        if(count!=(delta==1?31:32))throw new IllegalStateException("Single-item wheel transfer failed: "+count);});
+                }
+            }
             // Real scaled player-slot click, rather than calling the inventory service from the test.
             click(context,14,287,1);
             context.runOnClient(mc->{if(mc.player.inventoryMenu.getCarried().getCount()!=16||mc.player.getInventory().getItem(0).getCount()!=16)throw new IllegalStateException("Right split cursor not synchronized");});
@@ -93,7 +104,7 @@ public class NetworkClientTest implements FabricClientGameTest {
                 });
                 context.waitFor(mc->mc.level!=null&&mc.level.dimension().equals(dimension));world.getConnection().waitForChunksDownload();context.waitTicks(20);
                 context.setScreen(NetworkScreen::new);context.waitTicks(20);context.waitFor(mc->((Long)field(mc.gui.screen(),"pending"))==0L);
-                context.runOnClient(mc->{if(!field(mc.gui.screen(),"network").equals(networkId[0].toString()))throw new IllegalStateException("Dimension UI opened a different network");
+                context.runOnClient(mc->{
                     ((net.minecraft.client.gui.components.EditBox)field(mc.gui.screen(),"search")).setValue("minecraft:oak_planks");});
                 context.waitTicks(20);if(!first(context).is(Items.OAK_PLANKS))throw new IllegalStateException("Dimension UI cannot query original stock");
                 click(context,19,36,1);
@@ -113,7 +124,7 @@ public class NetworkClientTest implements FabricClientGameTest {
                 if(!n.inventory().count(ItemKeys.of(new ItemStack(Items.DIAMOND),server.registryAccess())).equals(BigInteger.TEN.pow(30)))throw new IllegalStateException("Normal reopen lost huge stock");
             });
             context.setScreen(NetworkScreen::new);context.waitTicks(25);context.waitFor(mc->((Long)field(mc.gui.screen(),"pending"))==0L);
-            context.runOnClient(mc->{if(!field(mc.gui.screen(),"network").equals(networkId[0].toString()))throw new IllegalStateException("Reopened UI lost binding");});
+            if(first(context).isEmpty())throw new IllegalStateException("Reopened UI lost stock");
             context.takeScreenshot("network-after-reopen");
             context.runOnClient(mc->((net.minecraft.client.gui.components.EditBox)field(mc.gui.screen(),"search")).setValue("crafting_table"));context.waitTicks(25);
             if(!first(context).is(Items.CRAFTING_TABLE))throw new IllegalStateException("Missing stock recipe target is absent from search");
@@ -134,11 +145,11 @@ public class NetworkClientTest implements FabricClientGameTest {
                 });
                 context.waitForScreen(MachineScreen.class);context.waitTicks(10);
                 machineClick(context,40,36);
-                machineClick(context,exporter?18:176,exporter?84:60);
-                if(exporter){machineClick(context,40,60);machineClick(context,23,225);}
+                machineClick(context,exporter?18:176,84);
+                if(exporter){machineClick(context,40,60);machineClick(context,23,267);}
                 reopened.getServer().runOnServer(server->{var p=reopened.getConnection().getServerPlayer();var m=(MachineEntity)p.level().getBlockEntity(p.blockPosition().below());
                     if(m.enabled)throw new IllegalStateException("Machine GUI toggle did not reach server");
-                    if(exporter){if(m.outputLimit!=63||m.filter.isEmpty()||m.getBlockState().getValue(MachineBlock.FACING)!=net.minecraft.core.Direction.SOUTH)throw new IllegalStateException("Exporter GUI direction/filter failed");}
+                    if(exporter){if(m.outputLimit!=63||m.filters[0]==null||m.getBlockState().getValue(MachineBlock.FACING)!=net.minecraft.core.Direction.SOUTH)throw new IllegalStateException("Exporter GUI direction/filter failed");}
                     else if(m.radius!=5)throw new IllegalStateException("Absorber GUI range failed");
                 });
                 context.takeScreenshot(exporter?"machine-exporter":"machine-absorber");
@@ -152,9 +163,22 @@ public class NetworkClientTest implements FabricClientGameTest {
                 context.runOnClient(mc->{var state=(com.google.gson.JsonObject)field(mc.gui.screen(),"state");if(state.get("enabled").getAsBoolean())throw new IllegalStateException("Reopened machine lost disabled state");});
                 context.getInput().pressKey(InputConstants.KEY_ESCAPE);context.waitTicks(5);
             }
+            reopened.getServer().runOnServer(server->{
+                var p=reopened.getConnection().getServerPlayer();var pos=p.blockPosition().above(2);
+                p.level().setBlockAndUpdate(pos,ProjectionNetwork.MONITOR.defaultBlockState());
+                var m=(MachineEntity)p.level().getBlockEntity(pos);m.owner=p.getUUID();m.network=networkId[0];
+                var network=NetworkRepository.get(server).bound(p.getUUID());
+                FlowRates.record(network,FlowRates.now(),new ItemStack(Items.IRON_INGOT),1000,true);
+                MachineProtocol.open(p,m);
+            });
+            context.waitForScreen(MachineScreen.class);
+            context.runOnClient(mc->{var r=(com.google.gson.JsonObject)field(mc.gui.screen(),"state");
+                if(!r.get("monitor").getAsBoolean()||r.getAsJsonArray("rates").asList().stream().noneMatch(row->row.getAsJsonArray().get(1).getAsLong()==1000))throw new AssertionError("Monitor input row missing");
+            });
+            context.takeScreenshot("flow-monitor");context.getInput().pressKey(InputConstants.KEY_ESCAPE);context.waitTicks(5);
             context.runOnClient(mc->{
                 net.minecraft.world.item.CreativeModeTabs.tryRebuildTabContents(mc.level.enabledFeatures(),true,mc.level.registryAccess());
-                if(ProjectionNetwork.TAB.getDisplayItems().size()!=3||!ProjectionNetwork.TAB.contains(new ItemStack(ProjectionNetwork.CORE))||!ProjectionNetwork.TAB.contains(new ItemStack(ProjectionNetwork.ABSORBER))||!ProjectionNetwork.TAB.contains(new ItemStack(ProjectionNetwork.EXPORTER)))throw new IllegalStateException("Creative tab entries missing");
+                if(ProjectionNetwork.TAB.getDisplayItems().size()!=4||!ProjectionNetwork.TAB.contains(new ItemStack(ProjectionNetwork.CORE))||!ProjectionNetwork.TAB.contains(new ItemStack(ProjectionNetwork.ABSORBER))||!ProjectionNetwork.TAB.contains(new ItemStack(ProjectionNetwork.EXPORTER)))throw new IllegalStateException("Creative tab entries missing");
             });
             reopened.getServer().runOnServer(server->reopened.getConnection().getServerPlayer().setGameMode(net.minecraft.world.level.GameType.CREATIVE));context.waitTicks(10);
             context.runOnClient(mc->{
@@ -178,7 +202,7 @@ public class NetworkClientTest implements FabricClientGameTest {
                 int logs=0;for(int i=0;i<36;i++)if(p.getInventory().getItem(i).is(Items.OAK_LOG))logs+=p.getInventory().getItem(i).getCount();
                 if(!p.inventoryMenu.getCarried().isEmpty()||logs!=64||!n.inventory().count(key).equals(BigInteger.valueOf(62)))throw new IllegalStateException("Disconnect with cursor failed persistence conservation: inventory="+logs+" network="+n.inventory().count(key));
                 var machine=(MachineEntity)p.level().getBlockEntity(persistedMachine[0]);
-                if(machine==null||machine.enabled||machine.outputLimit!=63||machine.filter.isEmpty()||!machine.network.equals(networkId[0])||machine.getBlockState().getValue(MachineBlock.FACING)!=net.minecraft.core.Direction.SOUTH)throw new IllegalStateException("Machine settings did not survive full world save/reopen");
+                if(machine==null||machine.enabled||machine.outputLimit!=63||machine.filters[0]==null||!machine.network.equals(networkId[0])||machine.getBlockState().getValue(MachineBlock.FACING)!=net.minecraft.core.Direction.SOUTH)throw new IllegalStateException("Machine settings did not survive full world save/reopen");
             });
         }
         // Reproduce the user's crash: a stale marker exists before integrated-server startup.

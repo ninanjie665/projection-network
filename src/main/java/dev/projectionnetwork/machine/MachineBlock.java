@@ -30,7 +30,7 @@ public final class MachineBlock extends BaseEntityBlock {
     @Override public BlockState getStateForPlacement(BlockPlaceContext context) { return defaultBlockState().setValue(FACING, context.getNearestLookingDirection().getOpposite()); }
     @Override public BlockEntity newBlockEntity(BlockPos pos, BlockState state) { return new MachineEntity(pos, state); }
     @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        return level.isClientSide() ? null : createTickerHelper(type, ProjectionNetwork.MACHINE_TYPE, MachineEntity::tick);
+        return level.isClientSide() || state.is(ProjectionNetwork.MONITOR) ? null : createTickerHelper(type, ProjectionNetwork.MACHINE_TYPE, MachineEntity::tick);
     }
     @Override public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
         if (!level.isClientSide() && placer instanceof Player player && level.getBlockEntity(pos) instanceof MachineEntity machine) {

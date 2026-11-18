@@ -48,9 +48,35 @@ public class NetworkGameTests {
         GridCraftingService.craft(level,NetworkRepository.get(level.getServer()),n,grid,1,false);
         check(n.inventory().count(ItemKeys.of(new ItemStack(Items.SPRUCE_PLANKS),level.registryAccess())).signum()==0,"Craft did not debit chosen alternative");helper.succeed();
     }
+    @GameTest public void partialRecursiveTemplate(GameTestHelper helper){
+        var level=helper.getLevel();var network=fresh(helper);
+        add(helper,network,Items.IRON_INGOT,1);
+        add(helper,network,Items.IRON_NUGGET,18);
+        var before=network.inventory().snapshot();
+        var plan=dev.projectionnetwork.crafting.RecipeTemplateService.plan(level,network,"minecraft:iron_block");
+        check(plan.incomplete()&&Integer.bitCount(plan.crafted())==2,"Two recursively craftable slots expected");
+        check(plan.keys().stream().filter(k->!k.isEmpty()).count()==3,"Shortfall must leave six blanks");
+        check(network.inventory().snapshot().equals(before),"Template spent real ingredients");
+        helper.succeed();
+    }
+    @GameTest public void flowWindowAndCoreConsumption(GameTestHelper helper){
+        var level=helper.getLevel();var player=helper.makeMockServerPlayerInLevel();
+        var hand=net.minecraft.world.InteractionHand.OFF_HAND;
+        player.setItemInHand(hand,new ItemStack(ProjectionNetwork.CORE));
+        ProjectionNetwork.CORE.use(level,player,hand);
+        check(player.getItemInHand(hand).isEmpty(),"Used core remained in offhand");
+        var n=NetworkRepository.get(level.getServer()).bound(player.getUUID());
+        var iron=new ItemStack(Items.IRON_INGOT);
+        dev.projectionnetwork.storage.FlowRates.record(n,100,iron,1000,true);
+        dev.projectionnetwork.storage.FlowRates.record(n,101,iron,14,false);
+        var counts=dev.projectionnetwork.storage.FlowRates.rates(n,119).values().iterator().next();
+        check(counts[0]==1000&&counts[1]==14,"Input/output rates were netted");
+        check(dev.projectionnetwork.storage.FlowRates.rates(n,121).isEmpty(),"Expired rates retained");
+        helper.succeed();
+    }
     @GameTest public void unavailableRecipeTemplateDoesNotCreateMaterials(GameTestHelper helper){
         var level=helper.getLevel();var n=fresh(helper);var grid=dev.projectionnetwork.crafting.RecipeTemplateService.select(level,n,"minecraft:diamond_block");
-        check(grid.size()==9&&GridCraftingService.previewOutput(level,grid).is(Items.DIAMOND_BLOCK),"Unavailable recipe should still display template");
+        check(grid.size()==9&&grid.stream().allMatch(String::isEmpty),"Unavailable ingredients must be blank");
         boolean rejected=false;try{GridCraftingService.craft(level,NetworkRepository.get(level.getServer()),n,grid,1,false);}catch(IllegalArgumentException expected){rejected=true;}
         check(rejected&&n.inventory().snapshot().isEmpty(),"Missing materials created stock");helper.succeed();
     }
@@ -68,24 +94,27 @@ public class NetworkGameTests {
         dev.projectionnetwork.network.MachineProtocol.configure(p,m,"direction",Direction.EAST.ordinal());
         dev.projectionnetwork.network.MachineProtocol.configure(p,m,"enabled",0);
         check(m.network.equals(n.id())&&!m.enabled&&m.outputLimit==3&&p.getInventory().getItem(4).getCount()==7,"Configuration consumed items or failed");
-        check(m.filter.equals(ItemKeys.of(filter,p.registryAccess())),"Filter lost exact components");
+        check(m.filters[0].equals(ItemKeys.of(filter,p.registryAccess())),"Filter lost exact components");
+        check(!m.accepts(m.filters[0]),"Blacklist accepted listed item");
+        dev.projectionnetwork.network.MachineProtocol.configure(p,m,"mode",1);
+        check(m.accepts(m.filters[0])&&!m.accepts(ItemKeys.of(new ItemStack(Items.STONE),p.registryAccess())),"Whitelist ignored components");
         var saved=m.saveWithFullMetadata(level.registryAccess());
         var loaded=(MachineEntity)net.minecraft.world.level.block.entity.BlockEntity.loadStatic(pos,m.getBlockState(),saved,level.registryAccess());
-        check(loaded!=null&&!loaded.enabled&&loaded.outputLimit==3&&loaded.owner.equals(p.getUUID())&&loaded.network.equals(n.id())&&loaded.filter.equals(m.filter),"Machine configuration not persisted");
+        check(loaded!=null&&loaded.whitelist&&!loaded.enabled&&loaded.outputLimit==3&&loaded.owner.equals(p.getUUID())&&loaded.network.equals(n.id())&&java.util.Arrays.equals(loaded.filters,m.filters),"Machine configuration not persisted");
         for(int value:new int[]{-1,0,65}){boolean rejected=false;try{dev.projectionnetwork.network.MachineProtocol.configure(p,m,"limit",value);}catch(IllegalArgumentException expected){rejected=true;}check(rejected&&m.outputLimit==3,"Invalid limit accepted");}
         var owner=m.owner;m.owner=UUID.randomUUID();boolean rejected=false;
         try{dev.projectionnetwork.network.MachineProtocol.configure(p,m,"enabled",1);}catch(IllegalStateException expected){rejected=true;}
         check(rejected&&!m.enabled,"Foreign configuration accepted");m.owner=owner;
         p.teleportTo(level,pos.getX()+30,pos.getY(),pos.getZ(),Set.of(),0,0,true);rejected=false;
         try{dev.projectionnetwork.network.MachineProtocol.configure(p,m,"clear",0);}catch(IllegalStateException expected){rejected=true;}
-        check(rejected&&!m.filter.isEmpty(),"Remote configuration accepted");helper.succeed();
+        check(rejected&&m.filters[0]!=null,"Remote configuration accepted");helper.succeed();
     }
     @GameTest(maxTicks=100,padding=10) public void machineEnabledRangeAndOutputLimit(GameTestHelper helper){
         var level=helper.getLevel();var n=fresh(helper);add(helper,n,Items.EMERALD,20);add(helper,n,Items.DIAMOND,8);
         var pos=helper.absolutePos(new BlockPos(1,2,1));
         level.setBlockAndUpdate(pos,ProjectionNetwork.EXPORTER.defaultBlockState().setValue(MachineBlock.FACING,Direction.EAST));
         level.setBlockAndUpdate(pos.east(),Blocks.BARREL.defaultBlockState());
-        var m=(MachineEntity)level.getBlockEntity(pos);m.owner=n.owner();m.network=n.id();m.enabled=false;m.outputLimit=3;m.filter=ItemKeys.of(new ItemStack(Items.EMERALD),level.registryAccess());
+        var m=(MachineEntity)level.getBlockEntity(pos);m.owner=n.owner();m.network=n.id();m.enabled=false;m.outputLimit=3;m.whitelist=true;m.filters[0]=ItemKeys.of(new ItemStack(Items.EMERALD),level.registryAccess());
         var aPos=pos.offset(0,0,5);level.setBlockAndUpdate(aPos,ProjectionNetwork.ABSORBER.defaultBlockState());
         var a=(MachineEntity)level.getBlockEntity(aPos);a.owner=n.owner();a.network=n.id();a.radius=1;
         var entity=new ItemEntity(level,aPos.getX()+3.5,aPos.getY()+0.5,aPos.getZ()+0.5,new ItemStack(Items.IRON_INGOT,5));entity.setNoGravity(true);entity.setDeltaMovement(0,0,0);level.addFreshEntity(entity);

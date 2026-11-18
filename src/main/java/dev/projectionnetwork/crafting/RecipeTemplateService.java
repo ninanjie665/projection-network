@@ -10,20 +10,43 @@ import java.util.*;
 /** Read-only selection from server recipes and the entire network, never a client-supplied item. */
 public final class RecipeTemplateService {
     public static List<String> select(ServerLevel level,NetworkRepository.Network network,String id){
-        var recipe=new CraftingService(level).recipes().stream().filter(r->r.id().equals(id)).findFirst()
+        return plan(level,network,id).keys();
+    }
+    public record Plan(List<String> keys,int crafted,boolean incomplete){}
+    public static Plan plan(ServerLevel level, NetworkRepository.Network network,String id){
+        var service=new CraftingService(level);
+        var recipe=service.recipes().stream().filter(r->r.id().equals(id)).findFirst()
                 .orElseThrow(()->new IllegalArgumentException("仅支持服务器中可排列的3×3工作台配方"));
-        var stock=network.inventory().snapshot();var used=new HashMap<String,BigInteger>();
-        var decoded=new LinkedHashMap<String,ItemStack>();stock.keySet().forEach(k->decoded.put(k,ItemKeys.decode(k,level.registryAccess())));
         var result=new ArrayList<>(Collections.nCopies(9,""));
+        var needed=new TreeMap<Integer,net.minecraft.world.item.crafting.Ingredient>();
         for(int i=0;i<recipe.slots().size();i++){
-            var optional=recipe.slots().get(i);if(optional.isEmpty())continue;var ingredient=optional.get();
-            String selected=decoded.entrySet().stream().filter(e->ingredient.test(e.getValue())&&stock.get(e.getKey()).compareTo(used.getOrDefault(e.getKey(),BigInteger.ZERO))>0)
-                    .map(Map.Entry::getKey).findFirst().orElseGet(()->ingredient.items().findFirst().map(h->ItemKeys.of(new ItemStack(h),level.registryAccess()))
-                    .orElseThrow(()->new IllegalArgumentException("配方材料为空")));
-            result.set(i/recipe.width()*3+i%recipe.width(),selected);used.merge(selected,BigInteger.ONE,BigInteger::add);
+            int cell=i/recipe.width()*3+i%recipe.width();
+            recipe.slots().get(i).ifPresent(ingredient->needed.put(cell,ingredient));
         }
-        var input=CraftingInput.of(3,3,result.stream().map(k->k.isEmpty()?ItemStack.EMPTY:ItemKeys.decode(k,level.registryAccess())).toList());
-        if(!recipe.recipe().matches(input,level)||recipe.recipe().assemble(input).isEmpty())throw new IllegalArgumentException("当前材料不能组成此配方");
-        return result;
+        int crafted=0;
+        try(var tx=network.inventory().begin()){
+            var stock=new LinkedHashMap<String,ItemStack>();
+            tx.keys().stream().sorted().forEach(k->stock.put(k,ItemKeys.decode(k,level.registryAccess())));
+            // Reserve direct ingredients before spending any of them on intermediates.
+            for(var cell:needed.entrySet())for(var entry:stock.entrySet()){
+                if(cell.getValue().test(entry.getValue())&&tx.remove(entry.getKey(),BigInteger.ONE)){
+                    result.set(cell.getKey(),entry.getKey());break;
+                }
+            }
+            service.beginTemplatePlan();
+            for(var cell:needed.entrySet()){
+                if(!result.get(cell.getKey()).isEmpty())continue;
+                String key=service.reserveIngredient(tx,cell.getValue());
+                if(!key.isEmpty()){result.set(cell.getKey(),key);crafted|=1<<cell.getKey();}
+            }
+        }
+        boolean incomplete=needed.keySet().stream().anyMatch(i->result.get(i).isEmpty());
+        if(!incomplete){
+            var grid=result.stream().map(k->k.isEmpty()?ItemStack.EMPTY:ItemKeys.decode(k,level.registryAccess())).toList();
+            var input=CraftingInput.of(3,3,grid);
+            if(!recipe.recipe().matches(input,level)||recipe.recipe().assemble(input).isEmpty())
+                throw new IllegalArgumentException("当前组件组合不符合所选配方");
+        }
+        return new Plan(result,crafted,incomplete);
     }
 }

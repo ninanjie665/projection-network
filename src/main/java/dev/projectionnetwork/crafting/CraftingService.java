@@ -79,7 +79,9 @@ public final class CraftingService {
         var recipe=holder.value();int crafts=0;
         while(tx.count(outputKey).compareTo(wanted)<0){
             budget(0);if(++crafts>256)throw new IllegalArgumentException("本次缺口需要超过256次合成，请减少取出数量");
-            for(String ingredient:keys)if(!ingredient.isEmpty()){
+            var missing=new ArrayList<String>();
+            for(String ingredient:keys)if(!ingredient.isEmpty()&&!tx.remove(ingredient,BigInteger.ONE))missing.add(ingredient);
+            for(String ingredient:missing){
                 ensure(tx,ingredient,BigInteger.ONE,"");
                 if(!tx.remove(ingredient,BigInteger.ONE))throw new IllegalStateException("材料预留失败");
             }
@@ -116,6 +118,21 @@ public final class CraftingService {
             if (!preview) { tx.commit(); repository.changed(); }
         }
         return new Result(completed, output, (preview ? "规划可行（尚未扣除）：" : "已提交：") + completed + " 次，产物 " + output + " 件");
+    }
+    void beginTemplatePlan(){nodes=0;deadline=System.nanoTime()+100_000_000L;}
+    String reserveIngredient(Ledger<String>.Transaction tx,Ingredient ingredient){
+        for(String key:tx.keys())if(ingredient.test(ItemKeys.decode(key,level.registryAccess()))&&tx.remove(key,BigInteger.ONE))return key;
+        if(tx.keys().isEmpty())return "";
+        for(boolean recursive:new boolean[]{false,true})for(var candidate:recipes){
+            if(!ingredient.test(candidate.output()))continue;
+            var before=tx.checkpoint();
+            if(make(candidate,tx,new HashSet<>(),recursive,0)){
+                for(String key:tx.keys())if(tx.count(key).compareTo(before.getOrDefault(key,BigInteger.ZERO))>0
+                        &&ingredient.test(ItemKeys.decode(key,level.registryAccess()))&&tx.remove(key,BigInteger.ONE))return key;
+            }
+            tx.rewind(before);
+        }
+        return "";
     }
     private void budget(int depth) {
         if (++nodes > 10000 || depth > 32 || System.nanoTime() > deadline)

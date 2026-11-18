@@ -1,0 +1,18 @@
+{
+  "pattern": [
+    "III",
+    "HER",
+    "IPI"
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "H": "minecraft:hopper",
+    "E": "minecraft:ender_pearl",
+    "P": "minecraft:comparator",
+    "R": "minecraft:redstone"
+  },
+  "type": "minecraft:crafting_shaped",
+  "result": {
+    "id": "projection_network:flow_monitor"
+  }
+}

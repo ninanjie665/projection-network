@@ -34,7 +34,7 @@ final class JeiTransferAcceptance {
             return new double[]{(Integer)call(button,"getX")+(Integer)call(button,"getWidth")/2.0,(Integer)call(button,"getY")+(Integer)call(button,"getHeight")/2.0};
         });
         c.takeScreenshot("jei-recipe-plus");mouse(c,point[0],point[1]);c.waitForScreen(NetworkScreen.class);ready(c);
-        c.runOnClient(mc->check(!((ItemStack)field(mc.gui.screen(),"output")).isEmpty(),"JEI transfer did not produce a template preview"));
+        c.runOnClient(mc->check(((ItemStack)field(mc.gui.screen(),"output")).isEmpty()==id.equals("minecraft:diamond_block"),"JEI transfer did not produce a template preview"));
     }
     static void run(ClientGameTestContext c){
         c.restoreDefaultGameOptions();

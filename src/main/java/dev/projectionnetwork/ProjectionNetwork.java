@@ -31,7 +31,8 @@ public final class ProjectionNetwork implements ModInitializer {
                 var repository = NetworkRepository.get(level.getServer());
                 if(!repository.available()){player.sendSystemMessage(Component.literal(repository.unavailableReason()));return InteractionResult.FAIL;}
                 var network = repository.createOrBind(player.getUUID());
-                player.sendSystemMessage(Component.literal("网络已绑定：" + network.id() + "；按 N 打开仓库"));
+                player.getItemInHand(hand).shrink(1);
+                player.sendSystemMessage(Component.literal("网络已绑定，按 N 打开仓库"));
                 LOG.info("Player {} bound network {}", player.getUUID(), network.id());
             }
             return InteractionResult.SUCCESS;
@@ -39,12 +40,13 @@ public final class ProjectionNetwork implements ModInitializer {
     });
     public static final MachineBlock ABSORBER = registerMachine("absorber", false);
     public static final MachineBlock EXPORTER = registerMachine("exporter", true);
+    public static final MachineBlock MONITOR = registerMachine("flow_monitor", false);
     public static final BlockEntityType<MachineEntity> MACHINE_TYPE = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, id("machine"),
-            FabricBlockEntityTypeBuilder.create(MachineEntity::new, ABSORBER, EXPORTER).build());
+            FabricBlockEntityTypeBuilder.create(MachineEntity::new, ABSORBER, EXPORTER, MONITOR).build());
     public static final CreativeModeTab TAB = Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, id("main"),
             FabricCreativeModeTab.builder().title(Component.translatable("itemGroup.projection_network"))
                     .icon(() -> new ItemStack(CORE)).displayItems((parameters, entries) -> {
-                        entries.accept(CORE); entries.accept(ABSORBER); entries.accept(EXPORTER);
+                        entries.accept(CORE); entries.accept(ABSORBER); entries.accept(EXPORTER); entries.accept(MONITOR);
                     }).build());
     public static Identifier id(String path) { return Identifier.fromNamespaceAndPath(ID, path); }
     private static Item.Properties itemProperties(String name) { return new Item.Properties().setId(ResourceKey.create(Registries.ITEM, id(name))); }

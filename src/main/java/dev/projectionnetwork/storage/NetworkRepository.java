@@ -27,20 +27,27 @@ public final class NetworkRepository {
         file = server.getWorldPath(LevelResource.ROOT).resolve("projection-network/networks.json");
         sessionMarker=file.resolveSibling("session-active.json");
         try {
-            if(Files.exists(sessionMarker))throw new IllegalStateException("检测到上次网络未正常关闭，已暂停存取和机器以保护库存。请备份完整世界并核对恢复，勿直接删标记。参见 docs/RECOVERY.md；标记："+sessionMarker);
+            if(Files.exists(sessionMarker))throw new IllegalStateException("检测到上次网络未正常关闭，已暂停存取和机器以保护库存。请用同一时点的完整世界备份恢复，详见 RECOVERY.md。");
             load();
-            Files.createDirectories(file.getParent());
-            try(var channel=FileChannel.open(sessionMarker,StandardOpenOption.CREATE_NEW,StandardOpenOption.WRITE)){
-                var bytes=ByteBuffer.wrap(("{\"started\":\""+java.time.Instant.now()+"\",\"purpose\":\"unclean-shutdown guard\"}").getBytes(StandardCharsets.UTF_8));
-                while(bytes.hasRemaining())channel.write(bytes);channel.force(true);
-            }
-        }catch(IOException | RuntimeException e){
+        }catch(RuntimeException e){
             // A failed repository is retained for this server lifetime. Never retry into an
             // empty ledger from BEFORE_SAVE, and never prevent vanilla world startup/saving.
             unavailableReason="投影网络暂停："+e.getMessage();
             networks.clear();bindings.clear();dirty=false;
             dev.projectionnetwork.ProjectionNetwork.LOG.error("{}; original network files preserved",unavailableReason,e);
         }
+    }
+    private boolean guardActive;
+    private void protectWrite(){
+        if(guardActive)return;
+        try {
+            Files.createDirectories(file.getParent());
+            try(var channel=FileChannel.open(sessionMarker,StandardOpenOption.CREATE_NEW,StandardOpenOption.WRITE)){
+                var bytes=ByteBuffer.wrap(("{\"started\":\""+java.time.Instant.now()+"\",\"purpose\":\"unclean-shutdown guard\"}").getBytes(StandardCharsets.UTF_8));
+                while(bytes.hasRemaining())channel.write(bytes);channel.force(true);
+            }
+            guardActive=true;
+        }catch(IOException e){throw new IllegalStateException("无法写入网络保护标记，已取消操作",e);}
     }
     public static NetworkRepository get(MinecraftServer server) {
         if (!server.isSameThread()) throw new IllegalStateException("Network access outside server thread");
@@ -51,7 +58,7 @@ public final class NetworkRepository {
         if (repository != null) {
             if(!repository.available()){SERVERS.remove(server);return;}
             repository.save();
-            try{Files.deleteIfExists(repository.sessionMarker);}catch(IOException e){throw new IllegalStateException("Cannot clear network recovery guard",e);}
+            try{if(repository.guardActive)Files.deleteIfExists(repository.sessionMarker);}catch(IOException e){throw new IllegalStateException("Cannot clear network recovery guard",e);}
             SERVERS.remove(server);
         }
     }
@@ -71,7 +78,8 @@ public final class NetworkRepository {
         requireAvailable();
         if (bindings.containsKey(player)) return bound(player);
         var existing = networks.values().stream().filter(n -> n.owner.equals(player)).findFirst();
-        var network = existing.orElseGet(() -> new Network(UUID.randomUUID(), player, new Ledger<>()));
+        var network = existing.orElseGet(() -> new Network(UUID.randomUUID(), player, new Ledger<>(this::protectWrite)));
+        protectWrite();
         networks.put(network.id, network); bindings.put(player, network.id); dirty = true;
         return network;
     }
@@ -98,7 +106,7 @@ public final class NetworkRepository {
                     if (stock.put(e.get("key").getAsString(), new BigInteger(e.get("quantity").getAsString())) != null)
                         throw new IOException("Duplicate item key");
                 }
-                var ledger = new Ledger<String>(); ledger.restore(stock);
+                var ledger = new Ledger<String>(this::protectWrite); ledger.restore(stock);
                 if (networks.put(id, new Network(id, owner, ledger)) != null) throw new IOException("Duplicate network UUID");
             }
             for (var entry : root.getAsJsonObject("bindings").entrySet()) {

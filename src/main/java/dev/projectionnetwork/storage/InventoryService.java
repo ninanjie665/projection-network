@@ -17,6 +17,7 @@ public final class InventoryService {
         var network=repository.bound(player.getUUID());
         var inventory=new ArrayList<ItemStack>();for(int i=0;i<36;i++)inventory.add(player.getInventory().getItem(i).copy());
         dev.projectionnetwork.crafting.CraftingService crafter=null;
+        var outgoing=new ArrayList<Map.Entry<ItemStack,Long>>();
         long delivered=0;BigInteger requested=BigInteger.ZERO;int autoFilled=0;
         try(var tx=network.inventory().begin()){
             for(var d:deliveries){
@@ -40,9 +41,17 @@ public final class InventoryService {
                     else crafter.ensureGridAvailable(tx,d.grid,d.key,missing);
                     if(!tx.remove(d.key,missing))throw new IllegalStateException("合成产物不足，未提交");autoFilled++;
                 }
-                replacements.forEach(inventory::set);delivered+=amount;
+                replacements.forEach(inventory::set);
+                delivered+=amount;
+                outgoing.add(Map.entry(template,amount));
             }
-            if(delivered>0){tx.commit();for(int i=0;i<36;i++)player.getInventory().setItem(i,inventory.get(i));repository.changed();player.inventoryMenu.broadcastChanges();}
+            if(delivered>0){
+                tx.commit();
+                for(int i=0;i<36;i++)player.getInventory().setItem(i,inventory.get(i));
+                repository.changed();
+                for(var entry:outgoing)FlowRates.record(network,FlowRates.now(),entry.getKey(),entry.getValue(),false);
+                player.inventoryMenu.broadcastChanges();
+            }
         }
         return "实际取出 "+delivered+" / 请求 "+requested+(autoFilled>0?"；已按需自动合成补齐 "+autoFilled+" 个目标，余量留在网络":"；使用已有库存")+(BigInteger.valueOf(delivered).compareTo(requested)<0?"；背包空间不足的部分未合成":"");
     }
@@ -57,6 +66,7 @@ public final class InventoryService {
             tx.add(expectedKey,BigInteger.valueOf(amount)); tx.commit();
             player.getInventory().setItem(slot,stack.copyWithCount(stack.getCount()-amount));
         }
+        FlowRates.record(repository.bound(player.getUUID()),FlowRates.now(),stack,amount,true);
         repository.changed(); player.inventoryMenu.broadcastChanges(); return amount;
     }
     public static long deposit(ServerPlayer player, NetworkRepository repository, boolean all) {
@@ -72,7 +82,7 @@ public final class InventoryService {
                 actual += stack.getCount(); slots.add(i);
             }
             tx.commit();
-            for (int slot : slots) player.getInventory().setItem(slot, ItemStack.EMPTY);
+            for (int slot : slots) {var stack=player.getInventory().getItem(slot);FlowRates.record(network,FlowRates.now(),stack,stack.getCount(),true);player.getInventory().setItem(slot, ItemStack.EMPTY);}
         }
         repository.changed(); player.inventoryMenu.broadcastChanges(); return actual;
     }
@@ -98,6 +108,7 @@ public final class InventoryService {
                 if (!tx.remove(key, BigInteger.valueOf(actual))) throw new IllegalStateException("库存变化，请刷新重试");
                 tx.commit(); replacements.forEach((slot, stack) -> player.getInventory().setItem(slot, stack));
             }
+            FlowRates.record(network,FlowRates.now(),template,actual,false);
             repository.changed(); player.inventoryMenu.broadcastChanges();
         }
         return actual;

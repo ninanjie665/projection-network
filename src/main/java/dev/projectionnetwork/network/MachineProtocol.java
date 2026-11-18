@@ -20,12 +20,13 @@ public final class MachineProtocol {
     }
     public record State(String json) implements CustomPacketPayload {
         public static final Type<State> TYPE = new Type<>(ProjectionNetwork.id("machine_state"));
-        public static final StreamCodec<RegistryFriendlyByteBuf,State> CODEC = StreamCodec.of((b,p)->b.writeUtf(p.json,32700),b->new State(b.readUtf(32700)));
+        public static final StreamCodec<RegistryFriendlyByteBuf,State> CODEC = StreamCodec.of((b,p)->b.writeUtf(p.json,100000),b->new State(b.readUtf(100000)));
         @Override public Type<? extends CustomPacketPayload> type(){return TYPE;}
     }
     private static final class Session {
         final UUID token = UUID.randomUUID();
         final MachineEntity machine;
+        int page;
         long sequence, lastTick, windowTick;
         int requests;
         Session(MachineEntity machine,long tick){this.machine=machine;lastTick=windowTick=tick;}
@@ -69,12 +70,19 @@ public final class MachineProtocol {
                 player.level().setBlock(machine.getBlockPos(),machine.getBlockState().setValue(MachineBlock.FACING,net.minecraft.core.Direction.values()[value]),3);
             }
             case "filter" -> {
-                if(!exporter||value<0||value>=36)throw new IllegalArgumentException("背包槽位无效");
+                if(value<0||value>=36)throw new IllegalArgumentException("背包槽位无效");
                 var stack=player.getInventory().getItem(value);
                 if(stack.isEmpty())throw new IllegalArgumentException("该背包格为空");
-                machine.filter=ItemKeys.of(stack,player.registryAccess());
+                String key=ItemKeys.of(stack,player.registryAccess());
+                if(java.util.Arrays.asList(machine.filters).contains(key))return;
+                int slot=java.util.Arrays.asList(machine.filters).indexOf(null);
+                if(slot<0)throw new IllegalArgumentException("过滤槽已满");
+                if(key.length()+java.util.Arrays.stream(machine.filters).filter(Objects::nonNull).mapToInt(String::length).sum()>12000)throw new IllegalArgumentException("过滤物品组件过大");
+                machine.filters[slot]=key;
             }
-            case "clear" -> {if(!exporter)throw new IllegalArgumentException("此机器无需过滤");machine.filter="";}
+            case "clear" -> java.util.Arrays.fill(machine.filters,null);
+            case "remove" -> {if(value<0||value>=machine.filters.length)throw new IllegalArgumentException("过滤格无效");machine.filters[value]=null;}
+            case "mode" -> {if(value!=0&&value!=1)throw new IllegalArgumentException("名单模式无效");machine.whitelist=value==1;}
             case "bind" -> machine.network=NetworkRepository.get(player.level().getServer()).bound(player.getUUID()).id();
             default -> throw new IllegalArgumentException("未知配置操作");
         }
@@ -95,7 +103,11 @@ public final class MachineProtocol {
             session.lastTick=tick;
             String action=request.get("action").getAsString();
             if(action.equals("close")){SESSIONS.remove(player);return;}
-            configure(player,session.machine,action,request.get("value").getAsInt());
+            if(session.machine.getBlockState().is(ProjectionNetwork.MONITOR)){
+                validate(player,session.machine);
+                if(action.equals("page")) session.page=Math.max(0,request.get("value").getAsInt());
+                else if(!action.equals("query"))throw new IllegalArgumentException("监视器仅支持查看");
+            }else configure(player,session.machine,action,request.get("value").getAsInt());
             send(player,session,false,action.equals("query")?"":"配置已保存");
         }catch(RuntimeException e){
             try{validate(player,session.machine);send(player,session,false,e.getMessage());}
@@ -108,8 +120,25 @@ public final class MachineProtocol {
         state.addProperty("exporter",((MachineBlock)m.getBlockState().getBlock()).exporter);
         state.addProperty("enabled",m.enabled);state.addProperty("radius",m.radius);state.addProperty("limit",m.outputLimit);
         state.addProperty("direction",m.getBlockState().getValue(MachineBlock.FACING).ordinal());
-        state.addProperty("filter",m.filter);state.addProperty("network",m.network==null?"未绑定":m.network.toString());
+        var filters=new JsonArray();
+        for(String key:m.filters)filters.add(key==null?"":key);
+        state.add("filters",filters);state.addProperty("whitelist",m.whitelist);
         var repo=NetworkRepository.get(player.level().getServer());
+        boolean monitor=m.getBlockState().is(ProjectionNetwork.MONITOR);
+        state.addProperty("monitor",monitor);
+        state.addProperty("bound",m.network!=null);
+        state.addProperty("available",repo.available());
+        if(monitor){
+            var rates=repo.available()&&m.network!=null?FlowRates.rates(repo.authorized(m.network,player.getUUID()),FlowRates.now()):Map.<Integer,long[]>of();
+            int pages=Math.max(1,(rates.size()+8)/9);
+            session.page=Math.min(session.page,pages-1);
+            state.addProperty("page",session.page);state.addProperty("pages",pages);
+            var rows=new JsonArray();
+            rates.entrySet().stream().skip(session.page*9L).limit(9).forEach(e->{
+                var row=new JsonArray();row.add(e.getKey());row.add(e.getValue()[0]);row.add(e.getValue()[1]);rows.add(row);
+            });
+            state.add("rates",rows);
+        }
         state.addProperty("status",repo.available()?m.status:repo.unavailableReason());state.addProperty("message",message);
         ServerPlayNetworking.send(player,new State(state.toString()));
     }

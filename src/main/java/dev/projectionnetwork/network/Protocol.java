@@ -77,14 +77,16 @@ public final class Protocol {
             int page = Math.max(0, Math.min(100000000, request.get("page").getAsInt()));
             boolean recipes = request.get("recipes").getAsBoolean();
             var repository = NetworkRepository.get(player.level().getServer());
+            if(!repository.available()){response.addProperty("paused",true);throw new IllegalStateException(repository.unavailableReason());}
             var network = repository.bound(player.getUUID());
             String message = "已同步";
             switch (action) {
                 case "query" -> {}
                 case "template" -> {
-                    var keys=dev.projectionnetwork.crafting.RecipeTemplateService.select(player.level(),network,string(request,"recipe",256));
+                    var plan=dev.projectionnetwork.crafting.RecipeTemplateService.plan(player.level(),network,string(request,"recipe",256));
+                    var keys=plan.keys();response.addProperty("crafted",plan.crafted());response.addProperty("incomplete",plan.incomplete());
                     gridKeys.clear();gridKeys.addAll(keys);var template=new JsonArray();keys.forEach(template::add);response.add("template",template);
-                    message="配方已填入模板，未消耗材料";
+                    message=plan.incomplete()?"材料不足，缺少的位置已留空":"配方已填入模板，未消耗材料";
                 }
                 case "click" -> {
                     ContainerInteraction.validate(player,string(request,"cursor",80));
@@ -100,6 +102,7 @@ public final class Protocol {
                 }
                 case "deposit", "deposit_all" -> message = "实际存入 " + InventoryService.deposit(player, repository, action.equals("deposit_all")) + " 件";
                 case "deposit_slot" -> message="实际存入 "+InventoryService.depositSlot(player,repository,request.get("slot").getAsInt(),string(request,"key",24000),Integer.parseInt(string(request,"n",6)))+" 件";
+                case "wheel_take" -> message="取出 "+InventoryService.withdraw(player,repository,string(request,"key",24000),BigInteger.ONE)+" 件";
                 case "take", "take_all" -> {
                     String key = string(request, "key", 24000);
                     BigInteger wanted = action.equals("take_all") ? network.inventory().count(key) : new BigInteger(string(request, "n", 256));
@@ -143,7 +146,7 @@ public final class Protocol {
                 default -> throw new IllegalArgumentException("未知操作");
             }
             response.addProperty("message", message);
-            response.addProperty("network", network.id().toString());
+
             response.addProperty("revision", network.inventory().revision());
             var cached=QUERIES.get(player);
             var manager=player.level().getServer().getRecipeManager();
@@ -165,7 +168,7 @@ public final class Protocol {
                         var ingredient=(x<recipe.width()&&y<recipe.height())?recipe.slots().get(y*recipe.width()+x):Optional.<net.minecraft.world.item.crafting.Ingredient>empty();
                         var sample=ingredient.flatMap(i->i.items().findFirst()).map(net.minecraft.world.item.ItemStack::new).orElse(net.minecraft.world.item.ItemStack.EMPTY);
                         layout.add(sample.isEmpty()?"":ItemKeys.of(sample,player.registryAccess()));
-                    } row.add("grid",layout);
+                    } row.add("grid",layout);row.addProperty("recipe",recipe.id());
                     row.addProperty("detail", "按需取出；库存不足时尝试递归合成，材料在取出时核对 | "+recipe.id() + " | " + recipe.slots().stream().flatMap(Optional::stream).map(i -> i.items().limit(3).map(h -> h.value().getDefaultInstance().getHoverName().getString()).reduce((a,b) -> a + "/" + b).orElse("?")).reduce((a,b) -> a + ", " + b).orElse(""));
                     rows.add(row);
                 }
@@ -213,7 +216,7 @@ public final class Protocol {
             response.add("rows", selected); response.addProperty("page", page); response.addProperty("pages", pages); response.addProperty("types", rows.size());
             if (!action.equals("query") && !action.equals("preview")) ProjectionNetwork.LOG.info("Network {} player {} action {}: {}", network.id(), player.getUUID(), action, message);
         } catch (Exception e) {
-            response = new JsonObject(); response.addProperty("message", "操作失败：" + e.getMessage()); response.addProperty("error", true);
+            boolean paused=response.has("paused"); response = new JsonObject();response.addProperty("paused",paused); response.addProperty("message", "操作失败：" + e.getMessage()); response.addProperty("error", true);
             ProjectionNetwork.LOG.warn("Request {} from {} failed: {}", action, player.getUUID(), e.toString());
         }
         response.addProperty("seq", sequence);

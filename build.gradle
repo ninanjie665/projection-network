@@ -3,7 +3,7 @@ plugins {
     id 'maven-publish'
 }
 
-version = '1.0.0-rc.3.2'
+version = '1.0.0-rc.4'
 group = 'dev.projectionnetwork'
 
 repositories { mavenCentral(); maven { url = 'https://maven.blamejared.com' } }
@@ -17,6 +17,10 @@ dependencies {
     if (project.hasProperty('testJei')) {
         runtimeOnly 'mezz.jei:jei-26.3-fabric:31.16.0.89'
         runtimeOnly 'net.mezzdev.config:mezz_config-26.3-fabric:0.6.8'
+    }
+    // Optional integration run against an existing local Fabric instance.
+    if (project.hasProperty('scrollTestDir')) {
+        runtimeOnly fileTree(dir: project.property('scrollTestDir'), include: ['*itemscroller*.jar','malilib-*.jar'])
     }
     testImplementation platform('org.junit:junit-bom:5.13.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'

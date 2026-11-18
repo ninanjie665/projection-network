@@ -4,5 +4,6 @@
   "block.projection_network.absorber": "投影网络吸收器",
   "itemGroup.projection_network": "投影网络",
   "item.projection_network.network_core": "投影网络核心",
-  "key.projection_network.open": "打开投影网络"
+  "key.projection_network.open": "打开投影网络",
+  "block.projection_network.flow_monitor": "网络流量监视器"
 }

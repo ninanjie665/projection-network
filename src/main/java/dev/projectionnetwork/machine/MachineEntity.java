@@ -16,7 +16,13 @@ import java.util.UUID;
 
 public final class MachineEntity extends BlockEntity {
     public UUID owner, network;
-    public String filter = "", status = "等待绑定";
+    public static final int FILTER_SLOTS = 36;
+    public final String[] filters = new String[FILTER_SLOTS];
+    public boolean whitelist;
+    public boolean accepts(String key) {
+        return whitelist == java.util.Arrays.asList(filters).contains(key);
+    }
+    public String status = "等待绑定";
     public boolean enabled = true;
     public int radius = 4, outputLimit = 64;
     private long lastErrorLog;
@@ -25,7 +31,8 @@ public final class MachineEntity extends BlockEntity {
         super.saveAdditional(output);
         if (owner != null) output.putString("owner", owner.toString());
         if (network != null) output.putString("network", network.toString());
-        output.putString("filter", filter);
+        output.putBoolean("whitelist", whitelist);
+        for (int i=0; i<filters.length; i++) if(filters[i]!=null) output.putString("filter"+i,filters[i]);
         output.putBoolean("enabled", enabled);
         output.putInt("radius", radius);
         output.putInt("outputLimit", outputLimit);
@@ -34,7 +41,9 @@ public final class MachineEntity extends BlockEntity {
         super.loadAdditional(input);
         try { owner = input.getString("owner").map(UUID::fromString).orElse(null); network = input.getString("network").map(UUID::fromString).orElse(null); }
         catch (IllegalArgumentException e) { owner = null; network = null; ProjectionNetwork.LOG.error("Invalid machine binding at {}", worldPosition, e); }
-        filter = input.getStringOr("filter", "");
+        String legacy=input.getStringOr("filter", "");
+        whitelist=input.getBooleanOr("whitelist", !legacy.isEmpty());
+        for(int i=0;i<filters.length;i++) filters[i]=input.getString("filter"+i).orElse(i==0&&!legacy.isEmpty()?legacy:null);
         enabled = input.getBooleanOr("enabled", true);
         radius = Math.clamp(input.getIntOr("radius", 4), 1, 8);
         outputLimit = Math.clamp(input.getIntOr("outputLimit", 64), 1, 64);
@@ -60,7 +69,9 @@ public final class MachineEntity extends BlockEntity {
         for (var entity : level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(radius), e -> e.isAlive() && !e.getItem().isEmpty())) {
             var stack = entity.getItem();
             String key = ItemKeys.of(stack, level.registryAccess());
+            if(!accepts(key)) continue;
             try (var tx = network.inventory().begin()) { tx.add(key, BigInteger.valueOf(stack.getCount())); tx.commit(); }
+            FlowRates.record(network,FlowRates.now(),stack,stack.getCount(),true);
             entity.discard(); repository.changed();
         }
         status = "运行中";
@@ -72,7 +83,7 @@ public final class MachineEntity extends BlockEntity {
         if (target == null) { status = "没有可接收的容器"; return; }
         var stock = network.inventory().snapshot();
         for (var entry : stock.entrySet()) {
-            if (!filter.isEmpty() && !filter.equals(entry.getKey())) continue;
+            if (!accepts(entry.getKey())) continue;
             var stack = ItemKeys.decode(entry.getKey(), level.registryAccess());
             long wanted = entry.getValue().min(BigInteger.valueOf(Math.min(outputLimit, stack.getMaxStackSize()))).longValueExact();
             try (var transfer = Transaction.openOuter(); var tx = network.inventory().begin()) {
@@ -82,6 +93,7 @@ public final class MachineEntity extends BlockEntity {
                 // Both sides execute synchronously on the server thread. Restore ledger if the external commit fails.
                 tx.commit();
                 try { transfer.commit(); } catch (RuntimeException e) { network.inventory().restore(stock); throw e; }
+                FlowRates.record(network,FlowRates.now(),stack,accepted,false);
                 repository.changed(); status = "已输出 " + accepted; return;
             }
         }

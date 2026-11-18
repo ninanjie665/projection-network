@@ -4,5 +4,6 @@
   "block.projection_network.absorber": "Network Absorber",
   "itemGroup.projection_network": "Projection Network",
   "item.projection_network.network_core": "Projection Network Core",
-  "key.projection_network.open": "Open Projection Network"
+  "key.projection_network.open": "Open Projection Network",
+  "block.projection_network.flow_monitor": "Network Flow Monitor"
 }

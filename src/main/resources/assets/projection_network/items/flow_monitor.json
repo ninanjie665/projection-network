@@ -1,0 +1,6 @@
+{
+  "model": {
+    "model": "projection_network:block/flow_monitor",
+    "type": "minecraft:model"
+  }
+}

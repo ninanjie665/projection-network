@@ -34,7 +34,7 @@ public final class NetworkScreen extends AbstractContainerScreen<NetworkViewMenu
             g.pose().pushMatrix();g.pose().translate(x,y).scale(SIZE);g.text(font,text,0,0,0xFFAAAAAA,false);g.pose().popMatrix();
         }
     }
-    private record Row(String key, ItemStack stack, String count, String detail, List<String> grid) {}
+    private record Row(String key, ItemStack stack, String count, String detail, String recipe, List<String> grid) {}
     private static long sequence;
     private static String savedSort="name";
     private static boolean savedDescending;
@@ -47,7 +47,9 @@ public final class NetworkScreen extends AbstractContainerScreen<NetworkViewMenu
     private final Map<Integer,String> localNames=new HashMap<>();
     private EditBox search;
     private Button sortButton,directionButton,modeButton;
-    private String selected="",template="",message="正在连接服务器…",network="未绑定",stats="";
+    private String selected="",template="",message="正在连接服务器…",stats="";
+    private int craftedMask;
+    private boolean incomplete, paused;
     private ItemStack output=ItemStack.EMPTY;
     private boolean recipes,queryDirty;
     private int page,pages=1,ticks,debounce;
@@ -87,6 +89,7 @@ public final class NetworkScreen extends AbstractContainerScreen<NetworkViewMenu
     private void changedQuery(){page=0;queryDirty=true;debounce=0;}
     private void page(int delta){page=Math.clamp(page+delta,0,pages-1);queryDirty=true;}
     private void setGrid(List<String> keys){
+        craftedMask=0;incomplete=false;
         for(int i=0;i<9;i++){gridKeys[i]=keys.get(i);gridStacks[i]=keys.get(i).isEmpty()?ItemStack.EMPTY:ItemKeys.decode(keys.get(i),minecraft.level.registryAccess());}output=ItemStack.EMPTY;
     }
     public Rect2i panelBounds(){return new Rect2i((int)originX,(int)originY,(int)Math.ceil(PANEL_WIDTH*scale),(int)Math.ceil(PANEL_HEIGHT*scale));}
@@ -106,6 +109,7 @@ public final class NetworkScreen extends AbstractContainerScreen<NetworkViewMenu
     }
     private void send(String action){send(action,null);}
     private void send(String action,JsonObject extras){
+        if(paused)return;
         if(pending!=0&&!(pendingAction.equals("query")&&!action.equals("query"))){message="请等待服务器确认当前操作";return;}
         if(!ClientPlayNetworking.canSend(Protocol.Request.TYPE)){message="通信失败：服务器未安装匹配模组";return;}
         var req=new JsonObject();req.addProperty("seq",++sequence);req.addProperty("action",action);
@@ -124,21 +128,22 @@ public final class NetworkScreen extends AbstractContainerScreen<NetworkViewMenu
     public void receive(String json){
         try{var r=JsonParser.parseString(json).getAsJsonObject();if(r.get("seq").getAsLong()!=pending)return;pending=0;
             String status=r.get("message").getAsString();if(!status.equals("已同步")||message.startsWith("正在")||message.startsWith("通信"))message=status;
-            if(r.has("error")){if(!status.equals(lastError))minecraft.player.sendSystemMessage(Component.literal(status));lastError=status;}else lastError="";
+            if(r.has("paused")&&r.get("paused").getAsBoolean())paused=true;
+            if(r.has("error")){if(!paused&&!status.equals(lastError))minecraft.player.sendSystemMessage(Component.literal(status));lastError=status;}else lastError="";
             if(r.has("error"))return;
-            if(r.has("template")){var keys=new ArrayList<String>();r.getAsJsonArray("template").forEach(k->keys.add(k.getAsString()));setGrid(keys);queryDirty=false;}else if(queryDirty)return;
-            network=r.get("network").getAsString();page=r.get("page").getAsInt();pages=r.get("pages").getAsInt();
+            if(r.has("template")){var keys=new ArrayList<String>();r.getAsJsonArray("template").forEach(k->keys.add(k.getAsString()));setGrid(keys);craftedMask=r.get("crafted").getAsInt();incomplete=r.get("incomplete").getAsBoolean();queryDirty=false;}else if(queryDirty)return;
+            page=r.get("page").getAsInt();pages=r.get("pages").getAsInt();
             stats=r.get("types").getAsString()+" 种  "+(page+1)+"/"+pages+" 页  "+(savedSort.equals("name")?"名称":"数量")+(savedDescending?"↓":"↑");
             rows.clear();for(var v:r.getAsJsonArray("rows")){var row=v.getAsJsonObject();var grid=new ArrayList<String>();
                 if(row.has("grid"))for(var key:row.getAsJsonArray("grid"))grid.add(key.getAsString());
-                rows.add(new Row(row.get("key").getAsString(),ItemKeys.decode(row.get("item").getAsString(),minecraft.level.registryAccess()),row.get("count").getAsString(),row.get("detail").getAsString(),grid));}
+                rows.add(new Row(row.get("key").getAsString(),ItemKeys.decode(row.get("item").getAsString(),minecraft.level.registryAccess()),row.get("count").getAsString(),row.get("detail").getAsString(),row.has("recipe")?row.get("recipe").getAsString():"",grid));}
             String key=r.has("gridOutput")?r.get("gridOutput").getAsString():"";
-            output=key.isEmpty()?ItemStack.EMPTY:ItemKeys.decode(key,minecraft.level.registryAccess()).copyWithCount(r.get("gridOutputCount").getAsInt());
+            output=incomplete||key.isEmpty()?ItemStack.EMPTY:ItemKeys.decode(key,minecraft.level.registryAccess()).copyWithCount(r.get("gridOutputCount").getAsInt());
         }catch(RuntimeException e){pending=0;message="数据解析失败："+e.getMessage();}
     }
     @Override protected void containerTick(){
         ticks++;if(debounce>0)debounce--;if(pending!=0&&System.currentTimeMillis()-sentAt>5000){pending=0;message="通信超时：结果未知，请查询库存；不会自动重试存取";}
-        if(pending==0&&((queryDirty&&debounce==0)||ticks%40==0))send("query");
+        if(!paused&&pending==0&&((queryDirty&&debounce==0)||ticks%40==0))send("query");
     }
     private double lx(double x){return (x-originX)/scale;}private double ly(double y){return (y-originY)/scale;}
     private MouseButtonEvent local(MouseButtonEvent e){return new MouseButtonEvent(lx(e.x()),ly(e.y()),e.buttonInfo());}
@@ -160,12 +165,13 @@ public final class NetworkScreen extends AbstractContainerScreen<NetworkViewMenu
         if(in(x,y,8,27,162,108)){int i=(int)(y-27)/18*9+(int)(x-8)/18;
             String key="";if(i<rows.size()){var row=rows.get(i);key=row.key;selected=key;template=key;
                 // Alt-click copies a recipe template without transferring physical items.
-                if(e.hasAltDown()&&!row.grid.isEmpty()){setGrid(row.grid);queryDirty=true;message="已填入配方模板；点击结果格拿取";return true;}
+                if(e.hasAltDown()&&!row.grid.isEmpty()){acceptRecipe(row.recipe);return true;}
             }
             click("network",-1,key,e);return true;
         }
         if(in(x,y,8,153,54,54)){int i=(int)(y-153)/18*3+(int)(x-8)/18;
             var held=minecraft.player.inventoryMenu.getCarried();
+            craftedMask=0;incomplete=false;
             gridKeys[i]=e.button()==3?"":held.isEmpty()?template:ItemKeys.of(held,minecraft.level.registryAccess());
             gridStacks[i]=gridKeys[i].isEmpty()?ItemStack.EMPTY:ItemKeys.decode(gridKeys[i],minecraft.level.registryAccess());
             output=ItemStack.EMPTY;queryDirty=true;message="模板不消耗持物；材料取自网络，右键清空";return true;
@@ -178,7 +184,28 @@ public final class NetworkScreen extends AbstractContainerScreen<NetworkViewMenu
     @Override public boolean mouseReleased(MouseButtonEvent e){setDragging(false);return getFocused()!=null&&getFocused().mouseReleased(local(e));}
     @Override public boolean mouseDragged(MouseButtonEvent e,double x,double y){return getFocused()!=null&&getFocused().mouseDragged(local(e),x/scale,y/scale);}
     @Override public void mouseMoved(double x,double y){super.mouseMoved(lx(x),ly(y));}
-    @Override public boolean mouseScrolled(double x,double y,double a,double b){if(in(lx(x),ly(y),8,27,172,108)&&pending==0){page(b>0?-1:1);return true;}return false;}
+    @Override public boolean mouseScrolled(double mx,double my,double horizontal,double vertical){
+        double x=lx(mx),y=ly(my);
+        if(vertical==0)return false;
+        boolean warehouse=in(x,y,8,27,162,108);
+        int direction=ScrollSettings.transfer(warehouse,vertical);
+        if(direction!=0&&!recipes&&minecraft.player.inventoryMenu.getCarried().isEmpty()){
+            int slot=in(x,y,8,222,162,54)?9+(int)(y-222)/18*9+(int)(x-8)/18:in(x,y,8,280,162,18)?(int)(x-8)/18:-1;
+            var item=hoveredItem(mx,my);
+            if((slot>=0||warehouse)&&!item.isEmpty()){
+                if(!canAcceptRecipe())return true;
+                var extra=new JsonObject();extra.addProperty("key",ItemKeys.of(item,minecraft.level.registryAccess()));
+                boolean deposit=direction>0;
+                if(deposit && slot<0){
+                    for(int i=0;i<36;i++)if(ItemStack.isSameItemSameComponents(minecraft.player.getInventory().getItem(i),item)){slot=i;break;}
+                }
+                extra.addProperty("slot",slot);extra.addProperty("n",1);
+                if(deposit){if(slot>=0)send("deposit_slot",extra);}else send("wheel_take",extra);
+                return true;
+            }
+        }
+        if(in(x,y,8,27,172,108)){page(vertical>0?-1:1);return true;}return false;
+    }
     @Override public boolean keyPressed(KeyEvent e){if(e.key()==InputConstants.KEY_ESCAPE){onClose();return true;}return getFocused()!=null&&getFocused().keyPressed(e);}
     @Override public void onClose(){minecraft.gui.setScreen(null);}
     static void bevel(GuiGraphicsExtractor g,int x,int y,int w,int h,boolean inset){
@@ -190,7 +217,7 @@ public final class NetworkScreen extends AbstractContainerScreen<NetworkViewMenu
     }
     private void item(GuiGraphicsExtractor g,ItemStack stack,int x,int y,String count,float countScale){
         if(stack.isEmpty())return;g.item(stack,x,y);
-        if(count!=null&&!count.equals("1")){String label=compact(count);float s=Math.min(countScale,18f/Math.max(1,font.width(label)));
+        if(count!=null&&(!count.equals("1")||countScale<1f)){String label=compact(count);float s=Math.min(countScale,18f/Math.max(1,font.width(label)));
             g.pose().pushMatrix();g.pose().translate(x+17,y+17-font.lineHeight*s).scale(s);g.text(font,label,-font.width(label),0,0xFFFFFFFF);g.pose().popMatrix();
         }else g.itemDecorations(font,stack,x,y);
     }
@@ -199,16 +226,16 @@ public final class NetworkScreen extends AbstractContainerScreen<NetworkViewMenu
         g.pose().pushMatrix();g.pose().translate(originX,originY).scale(scale);g.fill(-2,-2,PANEL_WIDTH+2,PANEL_HEIGHT+2,0xFF181818);bevel(g,0,0,PANEL_WIDTH,PANEL_HEIGHT,false);
         g.text(font,recipes?"物品目录":"投影网络",8,11,0xFF404040,false);
         for(int i=0;i<Protocol.PAGE_SIZE;i++){int x=8+i%9*18,y=27+i/9*18;bevel(g,x,y,18,18,true);
-            if(i<rows.size()){var row=rows.get(i);if(row.key.equals(selected))g.fill(x+1,y+1,x+17,y+17,0xFFB6C8E5);item(g,row.stack,x+1,y+1,row.count,0.3f);
+            if(i<rows.size()){var row=rows.get(i);if(row.key.equals(selected))g.fill(x+1,y+1,x+17,y+17,0xFFB6C8E5);item(g,row.stack,x+1,y+1,row.count,0.65f);
                 if(in(mx,my,x,y,18,18)){g.fill(x+1,y+1,x+17,y+17,0x40FFFFFF);tooltip=Screen.getTooltipFromItem(minecraft,row.stack);hoveredCount=row.count;}}}
         bevel(g,173,27,7,108,true);int thumb=pages<=1?104:Math.max(8,104/pages),ty=29+(pages<=1?0:page*(104-thumb)/(pages-1));bevel(g,175,ty,3,thumb,false);
-        g.text(font,font.plainSubstrByWidth(stats,168),8,138,0xFF404040,false);
-        for(int i=0;i<9;i++){int x=8+i%3*18,y=153+i/3*18;bevel(g,x,y,18,18,true);item(g,gridStacks[i],x+1,y+1,null);
+        g.text(font,font.plainSubstrByWidth(paused?"仓库暂停 · 请核对世界备份":stats,168),8,138,0xFF404040,false);
+        for(int i=0;i<9;i++){int x=8+i%3*18,y=153+i/3*18;bevel(g,x,y,18,18,true);if((craftedMask&(1<<i))!=0)g.fill(x+1,y+1,x+17,y+17,0xFF74B0BD);item(g,gridStacks[i],x+1,y+1,null);
             if(in(mx,my,x,y,18,18)&&!gridStacks[i].isEmpty())tooltip=Screen.getTooltipFromItem(minecraft,gridStacks[i]);}
         g.fill(77,178,95,183,0xFF8B8B8B);for(int i=0;i<8;i++)g.fill(94+i,173+i,95+i,188-i,0xFF8B8B8B);
         bevel(g,112,166,26,26,true);item(g,output,117,171,Integer.toString(output.getCount()));
         if(in(mx,my,112,166,26,26)&&!output.isEmpty())tooltip=Screen.getTooltipFromItem(minecraft,output);
-        g.text(font,"缺货自动补齐",70,199,0xFF666666,false);g.text(font,"物品栏",8,211,0xFF404040,false);
+        g.text(font,craftedMask!=0?"蓝格：可合成":"缺货自动补齐",70,199,0xFF666666,false);g.text(font,"物品栏",8,211,0xFF404040,false);
         for(int i=0;i<36;i++){int x=8+i%9*18,y=i<9?280:222+(i/9-1)*18;bevel(g,x,y,18,18,true);var stack=minecraft.player.getInventory().getItem(i);item(g,stack,x+1,y+1,null);
             if(in(mx,my,x,y,18,18)&&!stack.isEmpty())tooltip=Screen.getTooltipFromItem(minecraft,stack);}
         search.extractRenderState(g,(int)mx,(int)my,delta);for(var button:actions)button.extractRenderState(g,(int)mx,(int)my,delta);for(var tip:tips.entrySet())if(tip.getKey().isMouseOver(mx,my))tooltip=List.of(Component.literal(tip.getValue()));
