@@ -1,0 +1,782 @@
+Picked up JAVA_TOOL_OPTIONS: -Djdk.net.unixdomain.tmpdir=E:/mymod/projection-network/.tools/tmp
+
+> Configure project :
+Fabric Loom: 1.17.21
+
+> Task :compileJava
+E:\mymod\projection-network\src\main\java\dev\projectionnetwork\compat\jei\ProjectionJeiPlugin.java:44: 警告: [removal] IRecipeTransferHandler 中的 transferRecipe(C,R,IRecipeSlotsView,Player,boolean,boolean) 已过时, 且标记为待删除
+            public IRecipeTransferError transferRecipe(NetworkViewMenu menu,RecipeHolder<CraftingRecipe> recipe,IRecipeSlotsView slots,Player player,boolean max,boolean transfer){
+                                        ^
+  其中, C,R是类型变量:
+    C扩展已在接口 IRecipeTransferHandler中声明的AbstractContainerMenu
+    R扩展已在接口 IRecipeTransferHandler中声明的Object
+注: 某些输入文件使用或覆盖了已过时的 API。
+注: 有关详细信息, 请使用 -Xlint:deprecation 重新编译。
+1 个警告
+
+> Task :processResources UP-TO-DATE
+> Task :classes
+> Task :processIncludeJars UP-TO-DATE
+> Task :jar
+> Task :sourcesJar
+> Task :assemble
+> Task :compileGametestJava UP-TO-DATE
+> Task :generateLog4jConfig UP-TO-DATE
+> Task :generateDLIConfig UP-TO-DATE
+> Task :configureLaunch UP-TO-DATE
+> Task :downloadAssets UP-TO-DATE
+> Task :configureClientLaunch UP-TO-DATE
+> Task :deleteGameTestRunDir
+> Task :processGametestResources UP-TO-DATE
+> Task :gametestClasses UP-TO-DATE
+
+Picked up JAVA_TOOL_OPTIONS: -Djdk.net.unixdomain.tmpdir=E:/mymod/projection-network/.tools/tmp
+> Task :runClientGameTest
+[18:43:20] [main/INFO] (FabricLoader/GameProvider) Loading Minecraft 26.3 with Fabric Loader 0.20.1
+[18:43:20] [main/INFO] (FabricLoader/Mappings) Mappings not present!
+[18:43:20] [main/INFO] (FabricLoader) Loading 58 mods:
+	- fabric-advancement-api-v1 1.0.1+38c7a2d55d
+	- fabric-api 0.164.0+26.3
+	- fabric-api-base 2.0.6+fcdff87f5d
+	- fabric-api-lookup-api-v1 2.0.24+3434d6d95d
+	- fabric-biome-api-v1 20.1.0+c6aa69a85d
+	- fabric-block-api-v1 3.1.0+0ae6f9115d
+	- fabric-block-getter-api-v2 2.0.9+3434d6d95d
+	- fabric-client-gametest-api-v1 6.0.10+131f8d475d
+	- fabric-command-api-v2 3.1.2+fcdff87f5d
+	- fabric-content-registries-v0 15.0.6+74ed1ea55d
+	- fabric-convention-tags-v2 4.10.4+899e30535d
+	- fabric-crash-report-info-v1 1.0.7+fcdff87f5d
+	- fabric-creative-tab-api-v1 5.0.22+fcdff87f5d
+	- fabric-data-attachment-api-v1 2.2.32+b9b88df45d
+	- fabric-data-generation-api-v1 27.4.1+501c7ef55d
+	- fabric-debug-api-v1 1.0.5+5af7744b5d
+	- fabric-dimensions-v1 5.1.20+5af7744b5d
+	- fabric-entity-events-v1 6.0.4+3434d6d95d
+	- fabric-events-interaction-v0 5.3.8+b9b88df45d
+	- fabric-game-rule-api-v1 4.0.10+3434d6d95d
+	- fabric-gametest-api-v1 4.0.34+3434d6d95d
+	- fabric-item-api-v1 14.8.0+d1c0d72b5d
+	- fabric-key-mapping-api-v1 2.0.8+3434d6d95d
+	- fabric-lifecycle-events-v1 4.1.9+ffef5f675d
+	- fabric-loot-api-v3 4.0.9+4068fd645d
+	- fabric-menu-api-v1 2.0.29+ed66f0a35d
+	- fabric-message-api-v1 7.0.10+3434d6d95d
+	- fabric-model-loading-api-v1 8.0.36+fcdff87f5d
+	- fabric-networking-api-v1 6.3.10+5c1fee4d5d
+	- fabric-object-builder-api-v1 24.1.11+e2f63d3e5d
+	- fabric-particles-v1 5.0.26+3434d6d95d
+	- fabric-permission-api-v1 1.0.8+fcdff87f5d
+	- fabric-recipe-api-v1 10.0.10+b9b88df45d
+	- fabric-registry-sync-v0 8.0.3+1ca9f6365d
+	- fabric-renderer-api-v1 17.0.16+79385d0b5d
+	- fabric-renderer-indigo 9.1.24+b9d63e335d
+	- fabric-rendering-fluids-v1 6.0.6+3434d6d95d
+	- fabric-rendering-v1 27.1.0+5af7744b5d
+	- fabric-resource-conditions-api-v1 6.2.0+0d124ae85d
+	- fabric-resource-loader-v0 3.3.27+4fc5413f5d
+	- fabric-resource-loader-v1 3.1.0+5af7744b5d
+	- fabric-screen-api-v1 5.2.4+48607d035d
+	- fabric-serialization-api-v1 2.0.7+74ed1ea55d
+	- fabric-sound-api-v1 2.0.7+3434d6d95d
+	- fabric-tag-api-v1 2.1.11+fcdff87f5d
+	- fabric-transfer-api-v1 8.0.25+fcdff87f5d
+	- fabric-transitive-access-wideners-v1 8.1.17+e2f63d3e5d
+	- fabricloader 0.20.1
+	- itemscroller 0.33.1
+	   \-- conditional-mixin 0.6.4
+	- java 25
+	- jei 31.16.0.89
+	- malilib 0.30.2
+	   \-- conditional-mixin 0.6.4
+	- mezz_config 0.6.8
+	- minecraft 26.3
+	- mixinextras 0.5.5
+	- projection_network 1.1.0
+	- projection_network_test 1.0.0
+[18:43:20] [main/INFO] (FabricLoader/Mixin) SpongePowered MIXIN Subsystem Version=0.8.7 Source=file:/C:/Users/Administrator/.gradle/caches/modules-2/files-2.1/net.fabricmc/sponge-mixin/0.17.5+mixin.0.8.7/cef8519a91129d0c21fa03bb9378f0e8ca810e5/sponge-mixin-0.17.5+mixin.0.8.7.jar Service=Knot/Fabric Env=CLIENT
+[18:43:21] [main/WARN] (FabricLoader/Mixin) Error loading class: de/siphalor/amecs/key_modifiers/impl/AmecsKeyModifiersEarlyInit (java.lang.ClassNotFoundException: de/siphalor/amecs/key_modifiers/impl/AmecsKeyModifiersEarlyInit)
+[18:43:21] [main/INFO] (FabricLoader/MixinExtras|Service) Initializing MixinExtras via com.llamalad7.mixinextras.service.MixinExtrasServiceImpl(version=0.5.5).
+[18:43:24] [Datafixer Bootstrap #0/INFO] (Minecraft) 307 Datafixer optimizations took 647 milliseconds
+[18:43:40] [main/WARN] (Minecraft) Ambiguity between arguments [teleport, location] and [teleport, destination] with inputs: [0.1 -0.5 .9, 0 0 0]
+[18:43:40] [main/WARN] (Minecraft) Ambiguity between arguments [teleport, location] and [teleport, targets] with inputs: [0.1 -0.5 .9, 0 0 0]
+[18:43:40] [main/WARN] (Minecraft) Ambiguity between arguments [teleport, destination] and [teleport, targets] with inputs: [Player, 0123, @e, dd12be42-52a9-4a91-a8a1-11c01849e498]
+[18:43:40] [main/WARN] (Minecraft) Ambiguity between arguments [teleport, targets] and [teleport, destination] with inputs: [Player, 0123, dd12be42-52a9-4a91-a8a1-11c01849e498]
+[18:43:40] [main/WARN] (Minecraft) Ambiguity between arguments [teleport, targets, location] and [teleport, targets, destination] with inputs: [0.1 -0.5 .9, 0 0 0]
+[18:43:40] [main/WARN] (Minecraft) Ambiguity between arguments [time, set, time] and [time, set, timemarker] with inputs: [0, 0s, 0d, 0t]
+[18:43:40] [main/WARN] (Minecraft) Ambiguity between arguments [time, set, timemarker] and [time, set, time] with inputs: [012]
+[18:43:40] [main/WARN] (Minecraft) Ambiguity between arguments [time, of, clock, set, time] and [time, of, clock, set, timemarker] with inputs: [0, 0s, 0d, 0t]
+[18:43:40] [main/WARN] (Minecraft) Ambiguity between arguments [time, of, clock, set, timemarker] and [time, of, clock, set, time] with inputs: [012]
+[18:43:40] [Render thread/INFO] (Minecraft) Environment: Environment[discoveryUrl=https://discovery.minecraftservices.com/minecraft/client, name=PROD]
+[18:43:40] [Render thread/INFO] (Minecraft) Setting user: Player0
+[18:43:40] [Render thread/INFO] (malilib) Sodium: [N/F]
+[18:43:40] [Render thread/INFO] (malilib) Iris: [N/F]
+[18:43:41] [Render thread/INFO] (malilib) SDL Gamepad subsystem initialized
+[18:43:41] [Render thread/ERROR] (Minecraft) Item classes should end with Item and  doesn't.
+[18:43:41] [Render thread/ERROR] (Minecraft) Item classes should end with Item and  doesn't.
+[18:43:41] [Render thread/INFO] (projection_network) Projection Network initializing for Minecraft 26.3
+[18:43:42] [Render thread/INFO] (PluginCaller) Sending ConfigManager...
+[18:43:42] [Render thread/INFO] (PluginCaller) Sending ConfigManager took 2.643 milliseconds
+[18:43:42] [Render thread/INFO] (Indigo) [Indigo] Registering Indigo renderer!
+[18:43:43] [Render thread/ERROR] (Minecraft) Illegal option value 0 for Anisotropic Filtering
+[18:43:43] [Render thread/INFO] (Minecraft) Backend library: LWJGL version 3.4.3-snapshot
+[18:43:44] [Render thread/INFO] (Minecraft) Preferring discrete GPU: NVIDIA GeForce RTX 4060 Laptop GPU
+[18:43:45] [Render thread/INFO] (Minecraft) Using graphics backend OpenGL, using drivers: 3.3.0 - Build 32.0.101.7088
+[18:43:45] [Render thread/INFO] (Minecraft) Using graphics device: Intel(R) RaptorLake-S Mobile Graphics Controller (Intel)
+[18:43:45] [Render thread/INFO] (Minecraft) Using graphics device extensions: GL_ARB_multi_draw_indirect, GL_ARB_buffer_storage, GL_ARB_shader_draw_parameters, GL_ARB_base_instance, GL_KHR_debug, GL_ARB_draw_indirect, GL_ARB_clip_control, GL_ARB_vertex_attrib_binding, GL_ARB_direct_state_access, GL_EXT_texture_filter_anisotropic
+[18:43:45] [Render thread/INFO] (Minecraft) Created window using SDL video driver: windows
+[18:43:49] [Render thread/INFO] (Minecraft) Reloading ResourceManager: vanilla, vanilla, conditional-mixin, fabric-advancement-api-v1, fabric-api, fabric-api-base, fabric-api-lookup-api-v1, fabric-biome-api-v1, fabric-block-api-v1, fabric-block-getter-api-v2, fabric-client-gametest-api-v1, fabric-command-api-v2, fabric-content-registries-v0, fabric-convention-tags-v2, fabric-crash-report-info-v1, fabric-creative-tab-api-v1, fabric-data-attachment-api-v1, fabric-data-generation-api-v1, fabric-debug-api-v1, fabric-dimensions-v1, fabric-entity-events-v1, fabric-events-interaction-v0, fabric-game-rule-api-v1, fabric-gametest-api-v1, fabric-item-api-v1, fabric-key-mapping-api-v1, fabric-lifecycle-events-v1, fabric-loot-api-v3, fabric-menu-api-v1, fabric-message-api-v1, fabric-model-loading-api-v1, fabric-networking-api-v1, fabric-object-builder-api-v1, fabric-particles-v1, fabric-permission-api-v1, fabric-recipe-api-v1, fabric-registry-sync-v0, fabric-renderer-api-v1, fabric-renderer-indigo, fabric-rendering-fluids-v1, fabric-rendering-v1, fabric-resource-conditions-api-v1, fabric-resource-loader-v0, fabric-resource-loader-v1, fabric-screen-api-v1, fabric-serialization-api-v1, fabric-sound-api-v1, fabric-tag-api-v1, fabric-transfer-api-v1, fabric-transitive-access-wideners-v1, fabricloader, itemscroller, jei, malilib, mezz_config, projection_network
+[18:43:49] [resourceLoad/INFO] (Minecraft) Found unifont_pua-17.0.01.hex, loading
+[18:43:49] [resourceLoad/INFO] (Minecraft) Found unifont_all_no_pua-17.0.01.hex, loading
+[18:43:49] [resourceLoad/INFO] (Minecraft) Found unifont_jp_patch-17.0.01.hex, loading
+[18:43:49] [Render thread/INFO] (malilib) i18nLang#load: File: '/assets/malilib/lang/en_us.json' has been loaded successfully
+[18:43:49] [Render thread/WARN] (malilib) i18nOptionManager#buildLanguageOptions(malilib): Detected [13] available options.
+[18:43:49] [Render thread/INFO] (malilib) Carpet: [N/F], CarpetTIS: [N/F]
+[18:43:49] [Render thread/INFO] (malilib) i18nLang#load: File: '/assets/itemscroller/lang/en_us.json' has been loaded successfully
+[18:43:49] [Render thread/WARN] (malilib) i18nOptionManager#buildLanguageOptions(itemscroller): Detected [7] available options.
+[18:43:49] [Render thread/ERROR] (malilib) loadFromFile(): Failed to load config file 'E:\mymod\projection-network\build\run\clientGameTest\config\malilib.json'
+[18:43:49] [Render thread/ERROR] (itemscroller) loadFromFile(): Failed to load config file 'E:\mymod\projection-network\build\run\clientGameTest\config\itemscroller.json'.
+[18:43:50] [Render thread/INFO] (Minecraft) OpenAL initialized on device OpenAL Soft on 耳机 (蛇圣 • 陨石Pro)
+[18:43:50] [Render thread/INFO] (Minecraft) Sound engine started
+[18:43:50] [Render thread/INFO] (Minecraft) Created: 512x256x0 minecraft:textures/atlas/particles.png-atlas
+[18:43:50] [Render thread/INFO] (Minecraft) Created: 256x128x0 minecraft:textures/atlas/celestials.png-atlas
+[18:43:50] [Render thread/INFO] (Minecraft) Created: 128x128x0 minecraft:textures/atlas/decorated_pot.png-atlas
+[18:43:50] [Render thread/INFO] (Minecraft) Created: 512x256x0 minecraft:textures/atlas/paintings.png-atlas
+[18:43:50] [Render thread/INFO] (Minecraft) Created: 1024x512x0 minecraft:textures/atlas/shield_patterns.png-atlas
+[18:43:50] [Render thread/INFO] (Minecraft) Created: 1024x512x0 minecraft:textures/atlas/banner_patterns.png-atlas
+[18:43:50] [Render thread/INFO] (Minecraft) Created: 2048x2048x4 minecraft:textures/atlas/blocks.png-atlas
+[18:43:50] [Render thread/INFO] (Minecraft) Created: 1024x512x0 minecraft:textures/atlas/items.png-atlas
+[18:43:50] [Render thread/INFO] (Minecraft) Created: 1024x1024x0 minecraft:textures/atlas/gui.png-atlas
+[18:43:50] [Render thread/INFO] (Minecraft) Created: 128x64x0 minecraft:textures/atlas/map_decorations.png-atlas
+[18:43:50] [Render thread/INFO] (Minecraft) Created: 512x512x0 minecraft:textures/atlas/chest.png-atlas
+[18:43:50] [Render thread/INFO] (Minecraft) Created: 512x512x0 minecraft:textures/atlas/shulker_boxes.png-atlas
+[18:43:52] [Download-2/INFO] (Minecraft) Could not authorize you against Realms server: java.lang.RuntimeException: Failed to parse into SignedJWT: FabricMC
+[18:43:52] [Download-1/INFO] (Minecraft) Could not authorize you against Realms server: java.lang.RuntimeException: Failed to parse into SignedJWT: FabricMC
+[18:43:53] [Render thread/WARN] (Minecraft) Missing data pack tests
+[18:43:53] [Render thread/INFO] (Minecraft) Found new data pack fabric-convention-tags-v2, loading it automatically
+[18:43:53] [Render thread/INFO] (Minecraft) Found new data pack fabric-gametest-api-v1, loading it automatically
+[18:43:53] [Render thread/INFO] (Minecraft) Found new data pack projection_network, loading it automatically
+[18:43:54] [Worker-Main-18/INFO] (Minecraft) Loaded 1872 advancements
+[18:43:54] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.GenericMessageScreen@70df2a7b
+[18:43:54] [Render thread/INFO] (BiomeModificationImpl) Applied 0 biome modifications to 0 of 67 new biomes in 1.392 ms
+[18:43:54] [Server thread/INFO] (Minecraft) Starting integrated minecraft server version 26.3
+[18:43:54] [Server thread/INFO] (Minecraft) Generating keypair
+[18:43:54] [Server thread/INFO] (Minecraft) Selecting global world spawn...
+[18:43:54] [Server thread/INFO] (Minecraft) Loading 0 persistent chunks...
+[18:43:54] [Server thread/INFO] (Minecraft) Preparing spawn area: 16%
+[18:43:54] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:overworld
+[18:43:54] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:the_nether
+[18:43:54] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:the_end
+[18:43:55] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.LevelLoadingScreen@5c9e031
+[18:43:55] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.LevelLoadingScreen@5c9e031
+[18:43:55] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.LevelLoadingScreen@5c9e031
+[18:43:55] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.LevelLoadingScreen@5c9e031
+[18:43:55] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.LevelLoadingScreen@5c9e031
+[18:43:55] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.LevelLoadingScreen@5c9e031
+[18:43:55] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.LevelLoadingScreen@5c9e031
+[18:43:55] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.LevelLoadingScreen@5c9e031
+[18:43:55] [Server thread/INFO] (Minecraft) Loading 48 chunks for player spawn...
+[18:43:55] [Server thread/INFO] (Minecraft) Preparing spawn area: 16%
+[18:43:55] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.LevelLoadingScreen@5c9e031
+[18:43:55] [Server thread/INFO] (Minecraft) Preparing spawn area: 16%
+[18:43:55] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.LevelLoadingScreen@5c9e031
+[18:43:55] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.LevelLoadingScreen@5c9e031
+[18:43:55] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.LevelLoadingScreen@5c9e031
+[18:43:55] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.LevelLoadingScreen@5c9e031
+[18:43:55] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.LevelLoadingScreen@5c9e031
+[18:43:55] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.LevelLoadingScreen@5c9e031
+[18:43:55] [Server thread/INFO] (Minecraft) Time elapsed: 1405 ms
+[18:43:56] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.LevelLoadingScreen@5c9e031
+[18:43:56] [Server thread/INFO] (Minecraft) Player0[local:E:253e4675] logged in with entity id 1 at (0.5, -60.0, 0.5)
+[18:43:56] [Server thread/INFO] (Minecraft) System chat: Player0 joined the game
+[18:43:56] [Server thread/INFO] (Minecraft) Changing view distance to 5, from 10
+[18:43:56] [Server thread/INFO] (Minecraft) Changing simulation distance to 12, from 0
+[18:43:56] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.LevelLoadingScreen@5c9e031
+[18:43:56] [Render thread/ERROR] (malilib) loadFromFile(): Failed to load config file 'E:\mymod\projection-network\build\run\clientGameTest\config\malilib.json'
+[18:43:56] [Render thread/ERROR] (itemscroller) loadFromFile(): Failed to load config file 'E:\mymod\projection-network\build\run\clientGameTest\config\itemscroller.json'.
+[18:43:56] [Render thread/WARN] (itemscroller) readFromDisk(): Error reading recipes saveDir 'E:\mymod\projection-network\build\run\clientGameTest\itemscroller'
+[18:43:56] [Render thread/WARN] (itemscroller) readFromDisk(): Error reading villager data from dir 'E:\mymod\projection-network\build\run\clientGameTest\itemscroller'
+[18:43:56] [Render thread/INFO] (LoggedTimer) Starting JEI...
+[18:43:56] [Render thread/INFO] (PluginCaller) Configuring JEI...
+[18:43:56] [Render thread/INFO] (PluginCaller) Configuring JEI took 660.6 microseconds
+[18:43:56] [Render thread/INFO] (PluginCaller) Registering item subtypes...
+[18:43:56] [Render thread/INFO] (PluginCaller) Registering item subtypes took 1.402 milliseconds
+[18:43:56] [Render thread/INFO] (PluginCaller) Registering fluid subtypes...
+[18:43:56] [Render thread/INFO] (PluginCaller) Registering fluid subtypes took 250.5 microseconds
+[18:43:56] [Render thread/INFO] (PluginCaller) Registering ingredients...
+[18:43:56] [Render thread/INFO] (PluginCallerTimerRunnable) Registering ingredients: jei:minecraft took 77.59 milliseconds
+[18:43:56] [Render thread/INFO] (PluginCaller) Registering ingredients took 78.19 milliseconds
+[18:43:56] [Render thread/INFO] (PluginCaller) Registering extra ingredients...
+[18:43:56] [Render thread/INFO] (PluginCaller) Registering extra ingredients took 273.0 microseconds
+[18:43:56] [Render thread/INFO] (PluginCaller) Registering search ingredient aliases...
+[18:43:56] [Render thread/INFO] (PluginCaller) Registering search ingredient aliases took 239.8 microseconds
+[18:43:56] [Render thread/INFO] (PluginCaller) Registering slot display interpreters...
+[18:43:56] [Render thread/INFO] (PluginCaller) Registering slot display interpreters took 4.212 milliseconds
+[18:43:56] [Render thread/INFO] (PluginCaller) Registering Mod Info...
+[18:43:56] [Render thread/INFO] (PluginCaller) Registering Mod Info took 429.1 microseconds
+[18:43:56] [Render thread/INFO] (PluginCaller) Registering advanced search...
+[18:43:56] [Render thread/INFO] (PluginCaller) Registering advanced search took 351.4 microseconds
+[18:43:56] [Render thread/INFO] (PluginCaller) Registering categories...
+[18:43:56] [Render thread/INFO] (PluginCaller) Registering categories took 13.61 milliseconds
+[18:43:56] [Render thread/INFO] (PluginCaller) Registering vanilla category extensions...
+[18:43:56] [Render thread/INFO] (PluginCaller) Registering vanilla category extensions took 3.068 milliseconds
+[18:43:56] [Render thread/INFO] (PluginCaller) Registering recipe catalysts...
+[18:43:56] [Render thread/INFO] (PluginCaller) Registering recipe catalysts took 1.719 milliseconds
+[18:43:56] [Render thread/INFO] (LoggedTimer) Building recipe registry...
+[18:43:56] [Render thread/INFO] (LoggedTimer) Building recipe registry took 23.93 milliseconds
+[18:43:56] [Render thread/INFO] (PluginCaller) Registering advanced plugins...
+[18:43:56] [Render thread/INFO] (AdvancedRegistration) Added typed recipe manager plugin: class mezz.jei.library.plugins.vanilla.crafting.FireworkStarRecipeManagerPlugin
+[18:43:56] [Render thread/INFO] (PluginCallerTimerRunnable) Registering advanced plugins: jei:minecraft took 12.99 milliseconds
+[18:43:56] [Render thread/INFO] (PluginCaller) Registering advanced plugins took 13.36 milliseconds
+[18:43:56] [Render thread/INFO] (PluginCaller) Registering recipes...
+[18:43:56] [Render thread/INFO] (PluginCallerTimerRunnable) Registering recipes: jei:minecraft took 261.1 milliseconds
+[18:43:56] [Render thread/INFO] (PluginCallerTimerRunnable) Registering recipes: jei:internal took 43.32 milliseconds
+[18:43:56] [Render thread/INFO] (PluginCaller) Registering recipes took 305.1 milliseconds
+[18:43:56] [Render thread/INFO] (PluginCaller) Registering recipes transfer handlers...
+[18:43:56] [Render thread/INFO] (PluginCaller) Registering recipes transfer handlers took 3.680 milliseconds
+[18:43:56] [Render thread/INFO] (LoggedTimer) Building runtime...
+[18:43:56] [Render thread/INFO] (PluginCaller) Registering gui handlers...
+[18:43:56] [Render thread/INFO] (projection_network) JEI optional terminal integration registered automatically
+[18:43:56] [Render thread/INFO] (PluginCaller) Registering gui handlers took 5.570 milliseconds
+[18:43:56] [Render thread/INFO] (PluginCaller) Registering Runtime...
+[18:43:56] [Render thread/INFO] (JeiGuiStarter) Starting JEI GUI
+[18:43:56] [Render thread/INFO] (LoggedTimer) Building ingredient list...
+[18:43:56] [Render thread/INFO] (LoggedTimer) Building ingredient list took 19.57 milliseconds
+[18:43:56] [Render thread/INFO] (LoggedTimer) Building ingredient filter...
+[18:43:56] [Render thread/INFO] (IngredientFilter) Adding 2018 ingredients
+11月 19, 2026 6:43:56 下午 mezz.jei.modshade.org.apache.lucene.internal.vectorization.VectorizationProvider lookup
+警告: Java vector incubator module is not readable. For optimal vector performance, pass '--add-modules jdk.incubator.vector' to enable Vector API.
+[18:43:57] [Render thread/INFO] (IngredientFilter) Added 2018 ingredients
+[18:43:57] [Render thread/INFO] (LoggedTimer) Building ingredient filter took 374.5 milliseconds
+[18:43:57] [Render thread/INFO] (PluginCallerTimerRunnable) Registering Runtime: jei:fabric_gui took 479.7 milliseconds
+[18:43:57] [Render thread/INFO] (PluginCaller) Registering Runtime took 480.3 milliseconds
+[18:43:57] [Render thread/INFO] (LoggedTimer) Building runtime took 489.8 milliseconds
+[18:43:57] [Render thread/INFO] (PluginCaller) Sending Runtime...
+[18:43:57] [Render thread/INFO] (PluginCaller) Sending Runtime took 274.9 microseconds
+[18:43:57] [Render thread/INFO] (LoggedTimer) Starting JEI took 993.4 milliseconds
+[18:43:57] [Render thread/INFO] (Minecraft) Loaded 8 advancements
+[18:43:57] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screens.LevelLoadingScreen@5c9e031
+[18:43:57] [Render thread/WARN] (Minecraft) Requested post effect does not exist: minecraft:end_of_frame
+[18:43:57] [Render thread/INFO] (Minecraft) Resizing Dynamic Transforms UBO, capacity limit of 2 reached during a single frame. New capacity will be 4.
+[18:43:57] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screens.LevelLoadingScreen@5c9e031
+[18:43:57] [Render thread/INFO] (Minecraft) Resizing Dynamic Transforms UBO, capacity limit of 4 reached during a single frame. New capacity will be 8.
+[18:43:57] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screens.LevelLoadingScreen@5c9e031
+[18:43:57] [Render thread/INFO] (Minecraft) Resizing Dynamic Transforms UBO, capacity limit of 8 reached during a single frame. New capacity will be 16.
+[18:43:57] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screens.LevelLoadingScreen@5c9e031
+[18:43:57] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screens.LevelLoadingScreen@5c9e031
+[18:43:57] [Render thread/INFO] (Minecraft) Resizing Chunk Sections UBO, capacity limit of 2 reached during a single frame. New capacity will be 8.
+[18:43:57] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screens.LevelLoadingScreen@5c9e031
+[18:43:57] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screens.LevelLoadingScreen@5c9e031
+[18:43:57] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screens.LevelLoadingScreen@5c9e031
+[18:43:57] [Render thread/INFO] (Minecraft) Resizing Chunk Sections UBO, capacity limit of 8 reached during a single frame. New capacity will be 16.
+[18:43:57] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screens.LevelLoadingScreen@5c9e031
+[18:43:57] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screens.LevelLoadingScreen@5c9e031
+[18:43:57] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screens.LevelLoadingScreen@5c9e031
+[18:43:57] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screens.LevelLoadingScreen@5c9e031
+[18:43:57] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screens.LevelLoadingScreen@5c9e031
+[18:43:58] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screens.LevelLoadingScreen@5c9e031
+[18:43:58] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screens.LevelLoadingScreen@5c9e031
+[18:43:58] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screens.LevelLoadingScreen@5c9e031
+[18:43:58] [Render thread/INFO] (Minecraft) Resizing Chunk Sections UBO, capacity limit of 16 reached during a single frame. New capacity will be 32.
+[18:43:58] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screens.LevelLoadingScreen@5c9e031
+[18:43:58] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: null
+[18:43:59] [Render thread/INFO] (Minecraft) Resizing Chunk Sections UBO, capacity limit of 32 reached during a single frame. New capacity will be 64.
+[18:43:59] [Render thread/INFO] (Minecraft) [System] [CHAT] 请先使用网络核心绑定仓库
+[18:44:00] [Server thread/INFO] (Minecraft) System chat: Player0 has made the advancement [Acquire Hardware]
+[18:44:00] [Render thread/INFO] (Minecraft) [System] [CHAT] Player0 has made the advancement [Acquire Hardware]
+[18:44:00] [Render thread/INFO] (Minecraft) Loaded 44 advancements
+[18:44:07] [Render thread/INFO] (Minecraft) Resizing Chunk Sections UBO, capacity limit of 64 reached during a single frame. New capacity will be 128.
+[18:44:07] [Render thread/INFO] (Minecraft) Resizing Dynamic Transforms UBO, capacity limit of 16 reached during a single frame. New capacity will be 32.
+[18:44:08] [Server thread/INFO] (projection_network) Network cdd2cc68-e46d-4bc5-b186-588d4bf9d5c5 player 2654e3c3-150d-3857-a426-0b141796a4e0 action deposit_slot: 实际存入 1 件
+[18:44:08] [Server thread/INFO] (projection_network) Network cdd2cc68-e46d-4bc5-b186-588d4bf9d5c5 player 2654e3c3-150d-3857-a426-0b141796a4e0 action wheel_take: 取出 1 件
+[18:44:09] [Server thread/INFO] (projection_network) Network cdd2cc68-e46d-4bc5-b186-588d4bf9d5c5 player 2654e3c3-150d-3857-a426-0b141796a4e0 action click: 已移动物品
+[18:44:09] [Server thread/INFO] (projection_network) Network cdd2cc68-e46d-4bc5-b186-588d4bf9d5c5 player 2654e3c3-150d-3857-a426-0b141796a4e0 action click: 已移动物品
+[18:44:10] [Server thread/INFO] (projection_network) Network cdd2cc68-e46d-4bc5-b186-588d4bf9d5c5 player 2654e3c3-150d-3857-a426-0b141796a4e0 action click: 已移动物品
+[18:44:10] [Server thread/INFO] (projection_network) Network cdd2cc68-e46d-4bc5-b186-588d4bf9d5c5 player 2654e3c3-150d-3857-a426-0b141796a4e0 action drag_deposit: 实际存入 31 件
+[18:44:11] [Server thread/INFO] (projection_network) Network cdd2cc68-e46d-4bc5-b186-588d4bf9d5c5 player 2654e3c3-150d-3857-a426-0b141796a4e0 action drag_deposit: 实际存入 1 件
+[18:44:14] [Server thread/INFO] (projection_network) Network cdd2cc68-e46d-4bc5-b186-588d4bf9d5c5 player 2654e3c3-150d-3857-a426-0b141796a4e0 action click: 拿起 64 件
+[18:44:16] [Server thread/INFO] (projection_network) Network cdd2cc68-e46d-4bc5-b186-588d4bf9d5c5 player 2654e3c3-150d-3857-a426-0b141796a4e0 action click: 存入 64 件
+[18:44:17] [Server thread/INFO] (projection_network) Network cdd2cc68-e46d-4bc5-b186-588d4bf9d5c5 player 2654e3c3-150d-3857-a426-0b141796a4e0 action click: 拿起 1 件；缺货已自动合成，余量留在网络
+[18:44:17] [Server thread/INFO] (projection_network) Network cdd2cc68-e46d-4bc5-b186-588d4bf9d5c5 player 2654e3c3-150d-3857-a426-0b141796a4e0 action click: 已移动物品
+[18:44:17] [Render thread/INFO] (Minecraft) Loaded 55 advancements
+[18:44:22] [Server thread/INFO] (Minecraft) System chat: Player0 has made the advancement [We Need to Go Deeper]
+[18:44:22] [Render thread/INFO] (Minecraft) [System] [CHAT] Player0 has made the advancement [We Need to Go Deeper]
+[18:44:23] [Server thread/WARN] (Minecraft) Can't keep up! Is the server overloaded? Running 2831ms or 56 ticks behind
+[18:44:23] [Render thread/INFO] (Minecraft) Loaded 76 advancements
+[18:44:23] [Render thread/INFO] (Minecraft) Loaded 76 advancements
+[18:44:28] [Server thread/INFO] (projection_network) Network cdd2cc68-e46d-4bc5-b186-588d4bf9d5c5 player 2654e3c3-150d-3857-a426-0b141796a4e0 action click: 拿起 2 件
+[18:44:28] [Server thread/INFO] (Minecraft) System chat: Player0 has made the advancement [The End?]
+[18:44:28] [Render thread/INFO] (Minecraft) [System] [CHAT] Player0 has made the advancement [The End?]
+[18:44:29] [Render thread/INFO] (Minecraft) Loaded 82 advancements
+[18:44:29] [Server thread/INFO] (Minecraft) Scanning for legacy world dragon fight...
+[18:44:29] [Server thread/INFO] (Minecraft) Found that the dragon has not yet been killed in this world.
+[18:44:33] [Server thread/INFO] (projection_network) Network cdd2cc68-e46d-4bc5-b186-588d4bf9d5c5 player 2654e3c3-150d-3857-a426-0b141796a4e0 action click: 拿起 1 件
+[18:44:33] [Render thread/INFO] (Minecraft) Resizing Chunk Sections UBO, capacity limit of 128 reached during a single frame. New capacity will be 256.
+[18:44:33] [Server thread/INFO] (Minecraft) Player0 lost connection: Disconnected
+[18:44:33] [Server thread/INFO] (Minecraft) System chat: Player0 left the game
+[18:44:33] [Server thread/INFO] (Minecraft) Stopping singleplayer server as player logged out
+[18:44:33] [Server thread/INFO] (Minecraft) Stopping server
+[18:44:33] [Server thread/INFO] (Minecraft) Saving players
+[18:44:33] [Server thread/INFO] (Minecraft) Saving worlds
+[18:44:33] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:overworld
+[18:44:33] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:the_nether
+[18:44:36] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:the_end
+[18:44:36] [Render thread/INFO] (ClientLifecycleHandler) Stopping JEI
+[18:44:36] [Render thread/INFO] (JeiStarter) Stopping JEI
+[18:44:36] [Render thread/INFO] (PluginCaller) Sending Runtime Unavailable...
+[18:44:36] [Render thread/INFO] (FabricGuiPlugin) Stopping JEI GUI
+[18:44:36] [Render thread/INFO] (PluginCaller) Sending Runtime Unavailable took 819.6 microseconds
+[18:44:36] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.GenericMessageScreen@4bbba7f9
+[18:44:37] [Worker-Main-9/INFO] (Minecraft) Loaded 1872 advancements
+[18:44:37] [Render thread/INFO] (BiomeModificationImpl) Applied 0 biome modifications to 0 of 67 new biomes in 183.0 μs
+[18:44:37] [Server thread/INFO] (Minecraft) Starting integrated minecraft server version 26.3
+[18:44:37] [Server thread/INFO] (Minecraft) Generating keypair
+[18:44:37] [Server thread/INFO] (Minecraft) Loading 0 persistent chunks...
+[18:44:37] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:overworld
+[18:44:37] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:the_nether
+[18:44:37] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:the_end
+[18:44:37] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.LevelLoadingScreen@33166df1
+[18:44:37] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.LevelLoadingScreen@33166df1
+[18:44:37] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.LevelLoadingScreen@33166df1
+[18:44:37] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.LevelLoadingScreen@33166df1
+[18:44:37] [Server thread/INFO] (Minecraft) Loading 49 chunks for player spawn...
+[18:44:37] [Server thread/INFO] (Minecraft) Preparing spawn area: 16%
+[18:44:37] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.LevelLoadingScreen@33166df1
+[18:44:37] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.LevelLoadingScreen@33166df1
+[18:44:37] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.LevelLoadingScreen@33166df1
+[18:44:37] [Server thread/INFO] (Minecraft) Time elapsed: 405 ms
+[18:44:37] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.LevelLoadingScreen@33166df1
+[18:44:37] [Server thread/INFO] (Minecraft) Player0[local:E:3d02931f] logged in with entity id 50 at (0.5, 64.0, 0.5)
+[18:44:37] [Server thread/INFO] (Minecraft) System chat: Player0 joined the game
+[18:44:37] [Server thread/INFO] (Minecraft) Changing view distance to 5, from 10
+[18:44:37] [Server thread/INFO] (Minecraft) Changing simulation distance to 12, from 0
+[18:44:37] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.LevelLoadingScreen@33166df1
+[18:44:37] [Render thread/WARN] (itemscroller) readFromDisk(): Error reading recipes saveDir 'E:\mymod\projection-network\build\run\clientGameTest\itemscroller'
+[18:44:37] [Render thread/WARN] (itemscroller) readFromDisk(): Error reading villager data from dir 'E:\mymod\projection-network\build\run\clientGameTest\itemscroller'
+[18:44:37] [Render thread/INFO] (LoggedTimer) Starting JEI...
+[18:44:37] [Render thread/INFO] (PluginCaller) Configuring JEI...
+[18:44:37] [Render thread/INFO] (PluginCaller) Configuring JEI took 408.7 microseconds
+[18:44:37] [Render thread/INFO] (PluginCaller) Registering item subtypes...
+[18:44:37] [Render thread/INFO] (PluginCaller) Registering item subtypes took 349.9 microseconds
+[18:44:37] [Render thread/INFO] (PluginCaller) Registering fluid subtypes...
+[18:44:37] [Render thread/INFO] (PluginCaller) Registering fluid subtypes took 258.7 microseconds
+[18:44:37] [Render thread/INFO] (PluginCaller) Registering ingredients...
+[18:44:37] [Render thread/INFO] (PluginCallerTimerRunnable) Registering ingredients: jei:minecraft took 22.69 milliseconds
+[18:44:37] [Render thread/INFO] (PluginCaller) Registering ingredients took 23.55 milliseconds
+[18:44:37] [Render thread/INFO] (PluginCaller) Registering extra ingredients...
+[18:44:37] [Render thread/INFO] (PluginCaller) Registering extra ingredients took 378.5 microseconds
+[18:44:37] [Render thread/INFO] (PluginCaller) Registering search ingredient aliases...
+[18:44:37] [Render thread/INFO] (PluginCaller) Registering search ingredient aliases took 279.2 microseconds
+[18:44:37] [Render thread/INFO] (PluginCaller) Registering slot display interpreters...
+[18:44:37] [Render thread/INFO] (PluginCaller) Registering slot display interpreters took 275.3 microseconds
+[18:44:37] [Render thread/INFO] (PluginCaller) Registering Mod Info...
+[18:44:37] [Render thread/INFO] (PluginCaller) Registering Mod Info took 301.8 microseconds
+[18:44:37] [Render thread/INFO] (PluginCaller) Registering advanced search...
+[18:44:37] [Render thread/INFO] (PluginCaller) Registering advanced search took 231.2 microseconds
+[18:44:37] [Render thread/INFO] (PluginCaller) Registering categories...
+[18:44:37] [Render thread/INFO] (PluginCaller) Registering categories took 1.104 milliseconds
+[18:44:37] [Render thread/INFO] (PluginCaller) Registering vanilla category extensions...
+[18:44:37] [Render thread/INFO] (PluginCaller) Registering vanilla category extensions took 356.7 microseconds
+[18:44:37] [Render thread/INFO] (PluginCaller) Registering recipe catalysts...
+[18:44:37] [Render thread/INFO] (PluginCaller) Registering recipe catalysts took 424.3 microseconds
+[18:44:37] [Render thread/INFO] (LoggedTimer) Building recipe registry...
+[18:44:37] [Render thread/INFO] (LoggedTimer) Building recipe registry took 796.8 microseconds
+[18:44:37] [Render thread/INFO] (PluginCaller) Registering advanced plugins...
+[18:44:37] [Render thread/INFO] (AdvancedRegistration) Added typed recipe manager plugin: class mezz.jei.library.plugins.vanilla.crafting.FireworkStarRecipeManagerPlugin
+[18:44:37] [Render thread/INFO] (PluginCaller) Registering advanced plugins took 2.765 milliseconds
+[18:44:37] [Render thread/INFO] (PluginCaller) Registering recipes...
+[18:44:37] [Render thread/INFO] (PluginCallerTimerRunnable) Registering recipes: jei:minecraft took 117.6 milliseconds
+[18:44:38] [Render thread/INFO] (PluginCallerTimerRunnable) Registering recipes: jei:internal took 26.55 milliseconds
+[18:44:38] [Render thread/INFO] (PluginCaller) Registering recipes took 145.0 milliseconds
+[18:44:38] [Render thread/INFO] (PluginCaller) Registering recipes transfer handlers...
+[18:44:38] [Render thread/INFO] (PluginCaller) Registering recipes transfer handlers took 450.6 microseconds
+[18:44:38] [Render thread/INFO] (LoggedTimer) Building runtime...
+[18:44:38] [Render thread/INFO] (PluginCaller) Registering gui handlers...
+[18:44:38] [Render thread/INFO] (projection_network) JEI optional terminal integration registered automatically
+[18:44:38] [Render thread/INFO] (PluginCaller) Registering gui handlers took 375.4 microseconds
+[18:44:38] [Render thread/INFO] (PluginCaller) Registering Runtime...
+[18:44:38] [Render thread/INFO] (JeiGuiStarter) Starting JEI GUI
+[18:44:38] [Render thread/INFO] (LoggedTimer) Building ingredient list...
+[18:44:38] [Render thread/INFO] (LoggedTimer) Building ingredient list took 5.084 milliseconds
+[18:44:38] [Render thread/INFO] (LoggedTimer) Building ingredient filter...
+[18:44:38] [Render thread/INFO] (IngredientFilter) Adding 2018 ingredients
+[18:44:38] [Render thread/INFO] (IngredientFilter) Added 2018 ingredients
+[18:44:38] [Render thread/INFO] (LoggedTimer) Building ingredient filter took 74.96 milliseconds
+[18:44:38] [Render thread/INFO] (PluginCallerTimerRunnable) Registering Runtime: jei:fabric_gui took 94.04 milliseconds
+[18:44:38] [Render thread/INFO] (PluginCaller) Registering Runtime took 94.44 milliseconds
+[18:44:38] [Render thread/INFO] (LoggedTimer) Building runtime took 95.00 milliseconds
+[18:44:38] [Render thread/INFO] (PluginCaller) Sending Runtime...
+[18:44:38] [Render thread/INFO] (PluginCaller) Sending Runtime took 242.9 microseconds
+[18:44:38] [Render thread/INFO] (LoggedTimer) Starting JEI took 277.2 milliseconds
+[18:44:38] [Render thread/INFO] (Minecraft) Loaded 82 advancements
+[18:44:38] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screens.LevelLoadingScreen@33166df1
+[18:44:38] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screens.LevelLoadingScreen@33166df1
+[18:44:38] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screens.LevelLoadingScreen@33166df1
+[18:44:38] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: null
+[18:44:40] [Server thread/INFO] (projection_network) Network cdd2cc68-e46d-4bc5-b186-588d4bf9d5c5 player 2654e3c3-150d-3857-a426-0b141796a4e0 action click: 实际取出 1 / 请求 1；已按需自动合成补齐 1 个目标，余量留在网络
+[18:44:41] [Render thread/INFO] (Minecraft) Loaded 82 advancements
+[18:44:42] [Server thread/INFO] (projection_network) Network cdd2cc68-e46d-4bc5-b186-588d4bf9d5c5 player 2654e3c3-150d-3857-a426-0b141796a4e0 action click: 拿起 64 件
+[18:44:43] [Render thread/INFO] (Minecraft) Loaded 85 advancements
+[18:44:56] [Server thread/INFO] (projection_network) Network cdd2cc68-e46d-4bc5-b186-588d4bf9d5c5 player 2654e3c3-150d-3857-a426-0b141796a4e0 action drag_deposit: 实际存入 64 件
+[18:44:56] [Server thread/INFO] (projection_network) Network cdd2cc68-e46d-4bc5-b186-588d4bf9d5c5 player 2654e3c3-150d-3857-a426-0b141796a4e0 action click: 拿起 64 件
+[18:44:57] [Server thread/INFO] (Minecraft) Player0 lost connection: Disconnected
+[18:44:57] [Server thread/INFO] (Minecraft) System chat: Player0 left the game
+[18:44:57] [Server thread/INFO] (Minecraft) Stopping singleplayer server as player logged out
+[18:44:57] [Server thread/INFO] (Minecraft) Stopping server
+[18:44:57] [Server thread/INFO] (Minecraft) Saving players
+[18:44:57] [Server thread/INFO] (Minecraft) Saving worlds
+[18:44:57] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:overworld
+[18:44:57] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:the_nether
+[18:44:57] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:the_end
+[18:44:57] [Render thread/INFO] (ClientLifecycleHandler) Stopping JEI
+[18:44:57] [Render thread/INFO] (JeiStarter) Stopping JEI
+[18:44:57] [Render thread/INFO] (PluginCaller) Sending Runtime Unavailable...
+[18:44:57] [Render thread/INFO] (FabricGuiPlugin) Stopping JEI GUI
+[18:44:57] [Render thread/INFO] (PluginCaller) Sending Runtime Unavailable took 726.4 microseconds
+[18:44:57] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.GenericMessageScreen@b905114
+[18:44:58] [Worker-Main-26/INFO] (Minecraft) Loaded 1872 advancements
+[18:44:58] [Render thread/INFO] (BiomeModificationImpl) Applied 0 biome modifications to 0 of 67 new biomes in 171.4 μs
+[18:44:58] [Server thread/INFO] (Minecraft) Starting integrated minecraft server version 26.3
+[18:44:58] [Server thread/INFO] (Minecraft) Generating keypair
+[18:44:58] [Server thread/INFO] (Minecraft) Loading 0 persistent chunks...
+[18:44:58] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:overworld
+[18:44:58] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:the_nether
+[18:44:58] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:the_end
+[18:44:58] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.LevelLoadingScreen@7dd3f268
+[18:44:58] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.LevelLoadingScreen@7dd3f268
+[18:44:58] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.LevelLoadingScreen@7dd3f268
+[18:44:58] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.LevelLoadingScreen@7dd3f268
+[18:44:58] [Server thread/INFO] (Minecraft) Loading 49 chunks for player spawn...
+[18:44:58] [Server thread/INFO] (Minecraft) Preparing spawn area: 16%
+[18:44:58] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.LevelLoadingScreen@7dd3f268
+[18:44:58] [Server thread/INFO] (Minecraft) Time elapsed: 309 ms
+[18:44:58] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.LevelLoadingScreen@7dd3f268
+[18:44:58] [Server thread/INFO] (Minecraft) Player0[local:E:0ff11179] logged in with entity id 70 at (0.5, 64.0, 0.5)
+[18:44:58] [Server thread/INFO] (Minecraft) System chat: Player0 joined the game
+[18:44:58] [Server thread/INFO] (Minecraft) Changing view distance to 5, from 10
+[18:44:58] [Server thread/INFO] (Minecraft) Changing simulation distance to 12, from 0
+[18:44:58] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.LevelLoadingScreen@7dd3f268
+[18:44:58] [Render thread/INFO] (LoggedTimer) Starting JEI...
+[18:44:58] [Render thread/INFO] (PluginCaller) Configuring JEI...
+[18:44:58] [Render thread/INFO] (PluginCaller) Configuring JEI took 437.4 microseconds
+[18:44:58] [Render thread/INFO] (PluginCaller) Registering item subtypes...
+[18:44:58] [Render thread/INFO] (PluginCaller) Registering item subtypes took 351.0 microseconds
+[18:44:58] [Render thread/INFO] (PluginCaller) Registering fluid subtypes...
+[18:44:58] [Render thread/INFO] (PluginCaller) Registering fluid subtypes took 261.4 microseconds
+[18:44:58] [Render thread/INFO] (PluginCaller) Registering ingredients...
+[18:44:58] [Render thread/INFO] (PluginCallerTimerRunnable) Registering ingredients: jei:minecraft took 16.18 milliseconds
+[18:44:58] [Render thread/INFO] (PluginCaller) Registering ingredients took 16.64 milliseconds
+[18:44:58] [Render thread/INFO] (PluginCaller) Registering extra ingredients...
+[18:44:58] [Render thread/INFO] (PluginCaller) Registering extra ingredients took 307.4 microseconds
+[18:44:58] [Render thread/INFO] (PluginCaller) Registering search ingredient aliases...
+[18:44:58] [Render thread/INFO] (PluginCaller) Registering search ingredient aliases took 228.7 microseconds
+[18:44:58] [Render thread/INFO] (PluginCaller) Registering slot display interpreters...
+[18:44:58] [Render thread/INFO] (PluginCaller) Registering slot display interpreters took 219.2 microseconds
+[18:44:58] [Render thread/INFO] (PluginCaller) Registering Mod Info...
+[18:44:58] [Render thread/INFO] (PluginCaller) Registering Mod Info took 267.7 microseconds
+[18:44:58] [Render thread/INFO] (PluginCaller) Registering advanced search...
+[18:44:58] [Render thread/INFO] (PluginCaller) Registering advanced search took 247.0 microseconds
+[18:44:58] [Render thread/INFO] (PluginCaller) Registering categories...
+[18:44:58] [Render thread/INFO] (PluginCaller) Registering categories took 1.565 milliseconds
+[18:44:58] [Render thread/INFO] (PluginCaller) Registering vanilla category extensions...
+[18:44:58] [Render thread/INFO] (PluginCaller) Registering vanilla category extensions took 358.1 microseconds
+[18:44:58] [Render thread/INFO] (PluginCaller) Registering recipe catalysts...
+[18:44:58] [Render thread/INFO] (PluginCaller) Registering recipe catalysts took 375.6 microseconds
+[18:44:58] [Render thread/INFO] (LoggedTimer) Building recipe registry...
+[18:44:58] [Render thread/INFO] (LoggedTimer) Building recipe registry took 701.4 microseconds
+[18:44:58] [Render thread/INFO] (PluginCaller) Registering advanced plugins...
+[18:44:58] [Render thread/INFO] (AdvancedRegistration) Added typed recipe manager plugin: class mezz.jei.library.plugins.vanilla.crafting.FireworkStarRecipeManagerPlugin
+[18:44:58] [Render thread/INFO] (PluginCaller) Registering advanced plugins took 3.253 milliseconds
+[18:44:58] [Render thread/INFO] (PluginCaller) Registering recipes...
+[18:44:58] [Render thread/INFO] (PluginCallerTimerRunnable) Registering recipes: jei:minecraft took 79.88 milliseconds
+[18:44:58] [Render thread/INFO] (PluginCallerTimerRunnable) Registering recipes: jei:internal took 35.67 milliseconds
+[18:44:58] [Render thread/INFO] (PluginCaller) Registering recipes took 116.3 milliseconds
+[18:44:58] [Render thread/INFO] (PluginCaller) Registering recipes transfer handlers...
+[18:44:58] [Render thread/INFO] (PluginCaller) Registering recipes transfer handlers took 331.5 microseconds
+[18:44:58] [Render thread/INFO] (LoggedTimer) Building runtime...
+[18:44:58] [Render thread/INFO] (PluginCaller) Registering gui handlers...
+[18:44:58] [Render thread/INFO] (projection_network) JEI optional terminal integration registered automatically
+[18:44:58] [Render thread/INFO] (PluginCaller) Registering gui handlers took 302.9 microseconds
+[18:44:58] [Render thread/INFO] (PluginCaller) Registering Runtime...
+[18:44:58] [Render thread/INFO] (JeiGuiStarter) Starting JEI GUI
+[18:44:58] [Render thread/INFO] (LoggedTimer) Building ingredient list...
+[18:44:58] [Render thread/INFO] (LoggedTimer) Building ingredient list took 5.767 milliseconds
+[18:44:58] [Render thread/INFO] (LoggedTimer) Building ingredient filter...
+[18:44:58] [Render thread/INFO] (IngredientFilter) Adding 2018 ingredients
+[18:44:58] [Render thread/INFO] (IngredientFilter) Added 2018 ingredients
+[18:44:58] [Render thread/INFO] (LoggedTimer) Building ingredient filter took 57.89 milliseconds
+[18:44:58] [Render thread/INFO] (PluginCallerTimerRunnable) Registering Runtime: jei:fabric_gui took 79.80 milliseconds
+[18:44:58] [Render thread/INFO] (PluginCaller) Registering Runtime took 80.45 milliseconds
+[18:44:58] [Render thread/INFO] (LoggedTimer) Building runtime took 81.07 milliseconds
+[18:44:58] [Render thread/INFO] (PluginCaller) Sending Runtime...
+[18:44:58] [Render thread/INFO] (PluginCaller) Sending Runtime took 453.1 microseconds
+[18:44:58] [Render thread/INFO] (LoggedTimer) Starting JEI took 227.9 milliseconds
+[18:44:58] [Render thread/INFO] (Minecraft) Loaded 85 advancements
+[18:44:58] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screens.LevelLoadingScreen@7dd3f268
+[18:44:58] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screens.LevelLoadingScreen@7dd3f268
+[18:44:58] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screens.LevelLoadingScreen@7dd3f268
+[18:44:59] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: null
+[18:44:59] [Server thread/INFO] (Minecraft) Player0 lost connection: Disconnected
+[18:44:59] [Server thread/INFO] (Minecraft) System chat: Player0 left the game
+[18:44:59] [Server thread/INFO] (Minecraft) Stopping singleplayer server as player logged out
+[18:44:59] [Server thread/INFO] (Minecraft) Stopping server
+[18:44:59] [Server thread/INFO] (Minecraft) Saving players
+[18:44:59] [Server thread/INFO] (Minecraft) Saving worlds
+[18:44:59] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:overworld
+[18:44:59] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:the_nether
+[18:44:59] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:the_end
+[18:44:59] [Render thread/INFO] (ClientLifecycleHandler) Stopping JEI
+[18:44:59] [Render thread/INFO] (JeiStarter) Stopping JEI
+[18:44:59] [Render thread/INFO] (PluginCaller) Sending Runtime Unavailable...
+[18:44:59] [Render thread/INFO] (FabricGuiPlugin) Stopping JEI GUI
+[18:44:59] [Render thread/INFO] (PluginCaller) Sending Runtime Unavailable took 435.4 microseconds
+[18:44:59] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.GenericMessageScreen@14455059
+[18:44:59] [Worker-Main-3/INFO] (Minecraft) Loaded 1872 advancements
+[18:45:00] [Render thread/INFO] (BiomeModificationImpl) Applied 0 biome modifications to 0 of 67 new biomes in 221.6 μs
+[18:45:00] [Server thread/INFO] (Minecraft) Starting integrated minecraft server version 26.3
+[18:45:00] [Server thread/INFO] (Minecraft) Generating keypair
+[18:45:00] [Server thread/INFO] (Minecraft) Loading 0 persistent chunks...
+[18:45:00] [Server thread/ERROR] (projection_network) 投影网络暂停：检测到上次网络未正常关闭，已暂停存取和机器以保护库存。请用同一时点的完整世界备份恢复，详见 RECOVERY.md。; original network files preserved
+
+java.lang.IllegalStateException: 检测到上次网络未正常关闭，已暂停存取和机器以保护库存。请用同一时点的完整世界备份恢复，详见 RECOVERY.md。
+	at knot//dev.projectionnetwork.storage.NetworkRepository.<init>(NetworkRepository.java:30)
+	at java.base/java.util.Map.computeIfAbsent(Map.java:1067)
+	at knot//dev.projectionnetwork.storage.NetworkRepository.get(NetworkRepository.java:54)
+	at knot//dev.projectionnetwork.ProjectionNetwork.lambda$onInitialize$1(ProjectionNetwork.java:75)
+	at knot//net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.lambda$static$15(ServerLifecycleEvents.java:115)
+	at knot//net.minecraft.server.MinecraftServer.handler$bdf000$fabric-lifecycle-events-v1$startSave(MinecraftServer.java:5948)
+	at knot//net.minecraft.server.MinecraftServer.saveAllChunks(MinecraftServer.java)
+	at knot//net.minecraft.server.MinecraftServer.saveEverything(MinecraftServer.java:631)
+	at knot//net.minecraft.client.server.IntegratedServer.initServer(IntegratedServer.java:95)
+	at knot//net.minecraft.server.MinecraftServer.runServer$mixinextras$wrapped$309(MinecraftServer.java:720)
+	at knot//net.minecraft.server.MinecraftServer.mixinextras$bridge$runServer$mixinextras$wrapped$309$310(MinecraftServer.java)
+	at knot//net.minecraft.server.MinecraftServer.wrapMethod$zme000$fabric-client-gametest-api-v1$onRunServer(MinecraftServer.java:4376)
+	at knot//net.minecraft.server.MinecraftServer.runServer(MinecraftServer.java)
+	at knot//net.minecraft.server.MinecraftServer.lambda$spin$0(MinecraftServer.java:310)
+	at java.base/java.lang.Thread.run(Thread.java:1474)
+[18:45:00] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:overworld
+[18:45:00] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:the_nether
+[18:45:00] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:the_end
+[18:45:00] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.LevelLoadingScreen@3aa9f3a3
+[18:45:00] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.LevelLoadingScreen@3aa9f3a3
+[18:45:00] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.LevelLoadingScreen@3aa9f3a3
+[18:45:00] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.LevelLoadingScreen@3aa9f3a3
+[18:45:00] [Server thread/INFO] (Minecraft) Loading 49 chunks for player spawn...
+[18:45:00] [Server thread/INFO] (Minecraft) Preparing spawn area: 16%
+[18:45:00] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.LevelLoadingScreen@3aa9f3a3
+[18:45:00] [Server thread/INFO] (Minecraft) Time elapsed: 312 ms
+[18:45:00] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.LevelLoadingScreen@3aa9f3a3
+[18:45:00] [Server thread/INFO] (Minecraft) Player0[local:E:592be57a] logged in with entity id 90 at (0.5, 64.0, 0.5)
+[18:45:00] [Server thread/INFO] (Minecraft) System chat: Player0 joined the game
+[18:45:00] [Server thread/INFO] (Minecraft) Changing view distance to 5, from 10
+[18:45:00] [Server thread/INFO] (Minecraft) Changing simulation distance to 12, from 0
+[18:45:00] [Render thread/INFO] (Minecraft) [System] [CHAT] 投影网络暂停：检测到上次网络未正常关闭，已暂停存取和机器以保护库存。请用同一时点的完整世界备份恢复，详见 RECOVERY.md。
+[18:45:00] [Render thread/INFO] (LoggedTimer) Starting JEI...
+[18:45:00] [Render thread/INFO] (PluginCaller) Configuring JEI...
+[18:45:00] [Render thread/INFO] (PluginCaller) Configuring JEI took 377.0 microseconds
+[18:45:00] [Render thread/INFO] (PluginCaller) Registering item subtypes...
+[18:45:00] [Render thread/INFO] (PluginCaller) Registering item subtypes took 693.0 microseconds
+[18:45:00] [Render thread/INFO] (PluginCaller) Registering fluid subtypes...
+[18:45:00] [Render thread/INFO] (PluginCaller) Registering fluid subtypes took 179.8 microseconds
+[18:45:00] [Render thread/INFO] (PluginCaller) Registering ingredients...
+[18:45:00] [Render thread/INFO] (PluginCallerTimerRunnable) Registering ingredients: jei:minecraft took 17.13 milliseconds
+[18:45:00] [Render thread/INFO] (PluginCaller) Registering ingredients took 17.83 milliseconds
+[18:45:00] [Render thread/INFO] (PluginCaller) Registering extra ingredients...
+[18:45:00] [Render thread/INFO] (PluginCaller) Registering extra ingredients took 458.0 microseconds
+[18:45:00] [Render thread/INFO] (PluginCaller) Registering search ingredient aliases...
+[18:45:00] [Render thread/INFO] (PluginCaller) Registering search ingredient aliases took 330.5 microseconds
+[18:45:00] [Render thread/INFO] (PluginCaller) Registering slot display interpreters...
+[18:45:00] [Render thread/INFO] (PluginCaller) Registering slot display interpreters took 448.1 microseconds
+[18:45:00] [Render thread/INFO] (PluginCaller) Registering Mod Info...
+[18:45:00] [Render thread/INFO] (PluginCaller) Registering Mod Info took 475.5 microseconds
+[18:45:00] [Render thread/INFO] (PluginCaller) Registering advanced search...
+[18:45:00] [Render thread/INFO] (PluginCaller) Registering advanced search took 329.5 microseconds
+[18:45:00] [Render thread/INFO] (PluginCaller) Registering categories...
+[18:45:00] [Render thread/INFO] (PluginCaller) Registering categories took 1.449 milliseconds
+[18:45:00] [Render thread/INFO] (PluginCaller) Registering vanilla category extensions...
+[18:45:00] [Render thread/INFO] (PluginCaller) Registering vanilla category extensions took 242.2 microseconds
+[18:45:00] [Render thread/INFO] (PluginCaller) Registering recipe catalysts...
+[18:45:00] [Render thread/INFO] (PluginCaller) Registering recipe catalysts took 228.2 microseconds
+[18:45:00] [Render thread/INFO] (LoggedTimer) Building recipe registry...
+[18:45:00] [Render thread/INFO] (LoggedTimer) Building recipe registry took 434.6 microseconds
+[18:45:00] [Render thread/INFO] (PluginCaller) Registering advanced plugins...
+[18:45:00] [Render thread/INFO] (AdvancedRegistration) Added typed recipe manager plugin: class mezz.jei.library.plugins.vanilla.crafting.FireworkStarRecipeManagerPlugin
+[18:45:00] [Render thread/INFO] (PluginCaller) Registering advanced plugins took 2.633 milliseconds
+[18:45:00] [Render thread/INFO] (PluginCaller) Registering recipes...
+[18:45:00] [Render thread/INFO] (PluginCallerTimerRunnable) Registering recipes: jei:minecraft took 74.22 milliseconds
+[18:45:00] [Render thread/INFO] (PluginCallerTimerRunnable) Registering recipes: jei:internal took 25.44 milliseconds
+[18:45:00] [Render thread/INFO] (PluginCaller) Registering recipes took 100.5 milliseconds
+[18:45:00] [Render thread/INFO] (PluginCaller) Registering recipes transfer handlers...
+[18:45:00] [Render thread/INFO] (PluginCaller) Registering recipes transfer handlers took 306.5 microseconds
+[18:45:00] [Render thread/INFO] (LoggedTimer) Building runtime...
+[18:45:00] [Render thread/INFO] (PluginCaller) Registering gui handlers...
+[18:45:00] [Render thread/INFO] (projection_network) JEI optional terminal integration registered automatically
+[18:45:00] [Render thread/INFO] (PluginCaller) Registering gui handlers took 309.5 microseconds
+[18:45:00] [Render thread/INFO] (PluginCaller) Registering Runtime...
+[18:45:00] [Render thread/INFO] (JeiGuiStarter) Starting JEI GUI
+[18:45:00] [Render thread/INFO] (LoggedTimer) Building ingredient list...
+[18:45:00] [Render thread/INFO] (LoggedTimer) Building ingredient list took 2.984 milliseconds
+[18:45:00] [Render thread/INFO] (LoggedTimer) Building ingredient filter...
+[18:45:00] [Render thread/INFO] (IngredientFilter) Adding 2018 ingredients
+[18:45:00] [Render thread/INFO] (IngredientFilter) Added 2018 ingredients
+[18:45:00] [Render thread/INFO] (LoggedTimer) Building ingredient filter took 49.77 milliseconds
+[18:45:00] [Render thread/INFO] (PluginCallerTimerRunnable) Registering Runtime: jei:fabric_gui took 62.48 milliseconds
+[18:45:00] [Render thread/INFO] (PluginCaller) Registering Runtime took 62.86 milliseconds
+[18:45:00] [Render thread/INFO] (LoggedTimer) Building runtime took 63.35 milliseconds
+[18:45:00] [Render thread/INFO] (PluginCaller) Sending Runtime...
+[18:45:00] [Render thread/INFO] (PluginCaller) Sending Runtime took 271.5 microseconds
+[18:45:00] [Render thread/INFO] (LoggedTimer) Starting JEI took 195.3 milliseconds
+[18:45:00] [Render thread/INFO] (Minecraft) Loaded 85 advancements
+[18:45:00] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screens.LevelLoadingScreen@3aa9f3a3
+[18:45:00] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screens.LevelLoadingScreen@3aa9f3a3
+[18:45:00] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screens.LevelLoadingScreen@3aa9f3a3
+[18:45:00] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screens.LevelLoadingScreen@3aa9f3a3
+[18:45:00] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: null
+[18:45:00] [Render thread/INFO] (Minecraft) [System] [CHAT] 投影网络暂停：检测到上次网络未正常关闭，已暂停存取和机器以保护库存。请用同一时点的完整世界备份恢复，详见 RECOVERY.md。
+[18:45:00] [Server thread/WARN] (projection_network) Request query from 2654e3c3-150d-3857-a426-0b141796a4e0 failed: java.lang.IllegalStateException: 投影网络暂停：检测到上次网络未正常关闭，已暂停存取和机器以保护库存。请用同一时点的完整世界备份恢复，详见 RECOVERY.md。
+[18:45:02] [Server thread/INFO] (Minecraft) Player0 lost connection: Disconnected
+[18:45:02] [Server thread/INFO] (Minecraft) System chat: Player0 left the game
+[18:45:02] [Server thread/INFO] (Minecraft) Stopping singleplayer server as player logged out
+[18:45:02] [Server thread/INFO] (Minecraft) Stopping server
+[18:45:02] [Server thread/INFO] (Minecraft) Saving players
+[18:45:02] [Server thread/INFO] (Minecraft) Saving worlds
+[18:45:02] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:overworld
+[18:45:02] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:the_nether
+[18:45:02] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:the_end
+[18:45:02] [Render thread/INFO] (ClientLifecycleHandler) Stopping JEI
+[18:45:02] [Render thread/INFO] (JeiStarter) Stopping JEI
+[18:45:02] [Render thread/INFO] (PluginCaller) Sending Runtime Unavailable...
+[18:45:02] [Render thread/INFO] (FabricGuiPlugin) Stopping JEI GUI
+[18:45:02] [Render thread/INFO] (PluginCaller) Sending Runtime Unavailable took 421.3 microseconds
+[18:45:02] [Render thread/WARN] (Minecraft) Missing data pack tests
+[18:45:02] [Render thread/INFO] (Minecraft) Found new data pack fabric-convention-tags-v2, loading it automatically
+[18:45:02] [Render thread/INFO] (Minecraft) Found new data pack fabric-gametest-api-v1, loading it automatically
+[18:45:02] [Render thread/INFO] (Minecraft) Found new data pack projection_network, loading it automatically
+[18:45:02] [Worker-Main-27/INFO] (Minecraft) Loaded 1872 advancements
+[18:45:02] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.GenericMessageScreen@2a9a7380
+[18:45:02] [Render thread/INFO] (BiomeModificationImpl) Applied 0 biome modifications to 0 of 67 new biomes in 166.0 μs
+[18:45:02] [Server thread/INFO] (Minecraft) Starting integrated minecraft server version 26.3
+[18:45:02] [Server thread/INFO] (Minecraft) Generating keypair
+[18:45:02] [Server thread/INFO] (Minecraft) Selecting global world spawn...
+[18:45:03] [Server thread/INFO] (Minecraft) Loading 0 persistent chunks...
+[18:45:03] [Server thread/INFO] (Minecraft) Preparing spawn area: 16%
+[18:45:03] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:overworld
+[18:45:03] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:the_nether
+[18:45:03] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:the_end
+[18:45:03] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.LevelLoadingScreen@3f7cdd2f
+[18:45:03] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.LevelLoadingScreen@3f7cdd2f
+[18:45:03] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.LevelLoadingScreen@3f7cdd2f
+[18:45:03] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.LevelLoadingScreen@3f7cdd2f
+[18:45:03] [Server thread/INFO] (Minecraft) Loading 48 chunks for player spawn...
+[18:45:03] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.LevelLoadingScreen@3f7cdd2f
+[18:45:03] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.LevelLoadingScreen@3f7cdd2f
+[18:45:03] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.LevelLoadingScreen@3f7cdd2f
+[18:45:03] [Server thread/INFO] (Minecraft) Preparing spawn area: 100%
+[18:45:03] [Server thread/INFO] (Minecraft) Time elapsed: 547 ms
+[18:45:03] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screens.LevelLoadingScreen@3f7cdd2f
+[18:45:03] [Server thread/INFO] (Minecraft) Player0[local:E:8600f9e6] logged in with entity id 91 at (0.5, -60.0, 0.5)
+[18:45:03] [Server thread/INFO] (Minecraft) System chat: Player0 joined the game
+[18:45:03] [Server thread/INFO] (Minecraft) Changing view distance to 5, from 10
+[18:45:03] [Server thread/INFO] (Minecraft) Changing simulation distance to 12, from 0
+[18:45:03] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screens.LevelLoadingScreen@3f7cdd2f
+[18:45:03] [Render thread/INFO] (LoggedTimer) Starting JEI...
+[18:45:03] [Render thread/INFO] (PluginCaller) Configuring JEI...
+[18:45:03] [Render thread/INFO] (PluginCaller) Configuring JEI took 318.9 microseconds
+[18:45:03] [Render thread/INFO] (PluginCaller) Registering item subtypes...
+[18:45:03] [Render thread/INFO] (PluginCaller) Registering item subtypes took 257.5 microseconds
+[18:45:03] [Render thread/INFO] (PluginCaller) Registering fluid subtypes...
+[18:45:03] [Render thread/INFO] (PluginCaller) Registering fluid subtypes took 167.8 microseconds
+[18:45:03] [Render thread/INFO] (PluginCaller) Registering ingredients...
+[18:45:03] [Render thread/INFO] (PluginCallerTimerRunnable) Registering ingredients: jei:minecraft took 13.01 milliseconds
+[18:45:03] [Render thread/INFO] (PluginCaller) Registering ingredients took 13.40 milliseconds
+[18:45:03] [Render thread/INFO] (PluginCaller) Registering extra ingredients...
+[18:45:03] [Render thread/INFO] (PluginCaller) Registering extra ingredients took 334.6 microseconds
+[18:45:03] [Render thread/INFO] (PluginCaller) Registering search ingredient aliases...
+[18:45:03] [Render thread/INFO] (PluginCaller) Registering search ingredient aliases took 210.8 microseconds
+[18:45:03] [Render thread/INFO] (PluginCaller) Registering slot display interpreters...
+[18:45:03] [Render thread/INFO] (PluginCaller) Registering slot display interpreters took 221.9 microseconds
+[18:45:03] [Render thread/INFO] (PluginCaller) Registering Mod Info...
+[18:45:03] [Render thread/INFO] (PluginCaller) Registering Mod Info took 273.7 microseconds
+[18:45:03] [Render thread/INFO] (PluginCaller) Registering advanced search...
+[18:45:03] [Render thread/INFO] (PluginCaller) Registering advanced search took 186.9 microseconds
+[18:45:03] [Render thread/INFO] (PluginCaller) Registering categories...
+[18:45:03] [Render thread/INFO] (PluginCaller) Registering categories took 796.0 microseconds
+[18:45:03] [Render thread/INFO] (PluginCaller) Registering vanilla category extensions...
+[18:45:03] [Render thread/INFO] (PluginCaller) Registering vanilla category extensions took 222.8 microseconds
+[18:45:03] [Render thread/INFO] (PluginCaller) Registering recipe catalysts...
+[18:45:03] [Render thread/INFO] (PluginCaller) Registering recipe catalysts took 199.0 microseconds
+[18:45:03] [Render thread/INFO] (LoggedTimer) Building recipe registry...
+[18:45:03] [Render thread/INFO] (LoggedTimer) Building recipe registry took 439.8 microseconds
+[18:45:03] [Render thread/INFO] (PluginCaller) Registering advanced plugins...
+[18:45:03] [Render thread/INFO] (AdvancedRegistration) Added typed recipe manager plugin: class mezz.jei.library.plugins.vanilla.crafting.FireworkStarRecipeManagerPlugin
+[18:45:03] [Render thread/INFO] (PluginCaller) Registering advanced plugins took 1.649 milliseconds
+[18:45:03] [Render thread/INFO] (PluginCaller) Registering recipes...
+[18:45:03] [Render thread/INFO] (PluginCallerTimerRunnable) Registering recipes: jei:minecraft took 82.07 milliseconds
+[18:45:03] [Render thread/INFO] (PluginCallerTimerRunnable) Registering recipes: jei:internal took 22.00 milliseconds
+[18:45:03] [Render thread/INFO] (PluginCaller) Registering recipes took 104.6 milliseconds
+[18:45:03] [Render thread/INFO] (PluginCaller) Registering recipes transfer handlers...
+[18:45:03] [Render thread/INFO] (PluginCaller) Registering recipes transfer handlers took 295.1 microseconds
+[18:45:03] [Render thread/INFO] (LoggedTimer) Building runtime...
+[18:45:03] [Render thread/INFO] (PluginCaller) Registering gui handlers...
+[18:45:03] [Render thread/INFO] (projection_network) JEI optional terminal integration registered automatically
+[18:45:03] [Render thread/INFO] (PluginCaller) Registering gui handlers took 283.1 microseconds
+[18:45:03] [Render thread/INFO] (PluginCaller) Registering Runtime...
+[18:45:03] [Render thread/INFO] (JeiGuiStarter) Starting JEI GUI
+[18:45:03] [Render thread/INFO] (LoggedTimer) Building ingredient list...
+[18:45:03] [Render thread/INFO] (LoggedTimer) Building ingredient list took 2.908 milliseconds
+[18:45:03] [Render thread/INFO] (LoggedTimer) Building ingredient filter...
+[18:45:03] [Render thread/INFO] (IngredientFilter) Adding 2018 ingredients
+[18:45:03] [Render thread/INFO] (IngredientFilter) Added 2018 ingredients
+[18:45:03] [Render thread/INFO] (LoggedTimer) Building ingredient filter took 42.44 milliseconds
+[18:45:03] [Render thread/INFO] (PluginCallerTimerRunnable) Registering Runtime: jei:fabric_gui took 57.06 milliseconds
+[18:45:03] [Render thread/INFO] (PluginCaller) Registering Runtime took 57.56 milliseconds
+[18:45:03] [Render thread/INFO] (LoggedTimer) Building runtime took 58.11 milliseconds
+[18:45:03] [Render thread/INFO] (PluginCaller) Sending Runtime...
+[18:45:03] [Render thread/INFO] (PluginCaller) Sending Runtime took 331.8 microseconds
+[18:45:03] [Render thread/INFO] (LoggedTimer) Starting JEI took 185.2 milliseconds
+[18:45:03] [Render thread/INFO] (Minecraft) Loaded 8 advancements
+[18:45:03] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screens.LevelLoadingScreen@3f7cdd2f
+[18:45:03] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screens.LevelLoadingScreen@3f7cdd2f
+[18:45:03] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screens.LevelLoadingScreen@3f7cdd2f
+[18:45:03] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screens.LevelLoadingScreen@3f7cdd2f
+[18:45:03] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screens.LevelLoadingScreen@3f7cdd2f
+[18:45:04] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screens.LevelLoadingScreen@3f7cdd2f
+[18:45:04] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screens.LevelLoadingScreen@3f7cdd2f
+[18:45:04] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screens.LevelLoadingScreen@3f7cdd2f
+[18:45:04] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screens.LevelLoadingScreen@3f7cdd2f
+[18:45:04] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screens.LevelLoadingScreen@3f7cdd2f
+[18:45:04] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screens.LevelLoadingScreen@3f7cdd2f
+[18:45:04] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screens.LevelLoadingScreen@3f7cdd2f
+[18:45:04] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screens.LevelLoadingScreen@3f7cdd2f
+[18:45:04] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: null
+[18:45:14] [Server thread/INFO] (projection_network) Network b65e2405-2fb9-4758-beaa-cebe88143b80 player 2654e3c3-150d-3857-a426-0b141796a4e0 action template: 配方已填入模板，未消耗材料
+[18:45:15] [Server thread/INFO] (projection_network) Network b65e2405-2fb9-4758-beaa-cebe88143b80 player 2654e3c3-150d-3857-a426-0b141796a4e0 action click: 拿起 1 件；缺货已自动合成，余量留在网络
+[18:45:16] [Server thread/INFO] (projection_network) Network b65e2405-2fb9-4758-beaa-cebe88143b80 player 2654e3c3-150d-3857-a426-0b141796a4e0 action click: 已移动物品
+[18:45:16] [Render thread/INFO] (Minecraft) Loaded 11 advancements
+[18:45:18] [Server thread/INFO] (projection_network) Network b65e2405-2fb9-4758-beaa-cebe88143b80 player 2654e3c3-150d-3857-a426-0b141796a4e0 action template: 材料不足，缺少的位置已留空
+[18:45:21] [Server thread/INFO] (projection_network) Network b65e2405-2fb9-4758-beaa-cebe88143b80 player 2654e3c3-150d-3857-a426-0b141796a4e0 action template: 配方已填入模板，未消耗材料
+[18:45:23] [Server thread/INFO] (projection_network) Network b65e2405-2fb9-4758-beaa-cebe88143b80 player 2654e3c3-150d-3857-a426-0b141796a4e0 action click: 拿起 1 件；缺货已自动合成，余量留在网络
+[18:45:24] [Server thread/INFO] (Minecraft) Player0 lost connection: Disconnected
+[18:45:24] [Server thread/INFO] (Minecraft) System chat: Player0 left the game
+[18:45:24] [Server thread/INFO] (Minecraft) Stopping singleplayer server as player logged out
+[18:45:24] [Server thread/INFO] (Minecraft) Stopping server
+[18:45:24] [Server thread/INFO] (Minecraft) Saving players
+[18:45:24] [Server thread/INFO] (Minecraft) Saving worlds
+[18:45:24] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:overworld
+[18:45:25] [JEI Delayed Executor 0/ERROR] (LookupHistoryJsonConfig) Encountered an error when saving the lookup history config to file E:\mymod\projection-network\build\run\clientGameTest\config\jei\world\local\New World (1)\lookupHistory.json
+DataResult.Error['Cannot encode unpacked recipe']
+[18:45:25] [JEI Delayed Executor 0/ERROR] (LookupHistoryJsonConfig) Encountered an error when saving the lookup history config to file E:\mymod\projection-network\build\run\clientGameTest\config\jei\world\local\New World (1)\lookupHistory.json
+DataResult.Error['Cannot encode unpacked recipe']
+[18:45:26] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:the_nether
+[18:45:26] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:the_end
+[18:45:26] [Render thread/INFO] (ClientLifecycleHandler) Stopping JEI
+[18:45:26] [Render thread/INFO] (JeiStarter) Stopping JEI
+[18:45:26] [Render thread/INFO] (PluginCaller) Sending Runtime Unavailable...
+[18:45:26] [Render thread/INFO] (FabricGuiPlugin) Stopping JEI GUI
+[18:45:26] [Render thread/INFO] (PluginCaller) Sending Runtime Unavailable took 389.7 microseconds
+[18:45:26] [Render thread/INFO] (Minecraft) Stopping!
+
+[Incubating] Problems report is available at: file:///E:/mymod/projection-network/build/reports/problems/problems-report.html
+
+BUILD SUCCESSFUL in 2m 21s
+12 actionable tasks: 5 executed, 7 up-to-date

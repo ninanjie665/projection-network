@@ -82,13 +82,17 @@ public final class MachineScreen extends Screen {
         NetworkScreen.bevel(g,0,0,W,panelHeight(),false);
         if(monitor()){
             g.text(font,"网络流量监视器",8,10,0xFF303030,false);
-            g.text(font,"物品",8,30,0xFF404040,false);g.text(font,"输入 个/s",96,30,0xFF306040,false);g.text(font,"输出 个/s",146,30,0xFF604030,false);
+            g.text(font,"物品",8,30,0xFF404040,false);g.text(font,"± 个/s",96,30,0xFF404040,false);g.text(font,"净 个/s",149,30,0xFF404040,false);
             int y=45;
             for(var value:state.getAsJsonArray("rates")){
                 var row=value.getAsJsonArray();
                 var item=net.minecraft.core.registries.BuiltInRegistries.ITEM.byId(row.get(0).getAsInt()).getDefaultInstance();
                 g.item(item,8,y);g.text(font,font.plainSubstrByWidth(item.getHoverName().getString(),66),27,y+4,0xFF303030,false);
-                g.text(font,row.get(1).getAsString(),96,y+4,0xFF305030,false);g.text(font,row.get(2).getAsString(),146,y+4,0xFF604030,false);y+=18;
+                long input=row.get(1).getAsLong(),out=row.get(2).getAsLong(),net=input-out;
+                rate(g,"+"+input,110,y,0xFF196235,0.8f);
+                rate(g,"-"+out,110,y+9,0xFF9B302B,0.8f);
+                rate(g,(net>0?"+":"")+net,162,y+4,net>0?0xFF196235:net<0?0xFF9B302B:0xFF505050,1f);
+                y+=18;
             }
             if(y==45){
                 String idle=state.get("available").getAsBoolean()?"最近一秒无流量":"网络已暂停";
@@ -119,6 +123,11 @@ public final class MachineScreen extends Screen {
         super.extractRenderState(g,(int)x(mouseX),(int)y(mouseY),delta);g.pose().popMatrix();
         if(!hovered.isEmpty())g.setComponentTooltipForNextFrame(font,Screen.getTooltipFromItem(minecraft,hovered),mouseX,mouseY);
 
+    }
+    private void rate(GuiGraphicsExtractor g,String value,int center,int y,int color,float maxScale){
+        float size=Math.min(maxScale,48f/Math.max(1,font.width(value)));
+        g.pose().pushMatrix();g.pose().translate(center,y).scale(size);
+        g.text(font,value,-font.width(value)/2,0,color,false);g.pose().popMatrix();
     }
     @Override public void removed(){if(!closed)send("close",0);super.removed();}
     @Override public boolean isPauseScreen(){return false;}

@@ -14,7 +14,10 @@ def save(image, path):
     image.save(target)
 
 
-for name, color, light in [('absorber', '#16b8cf', '#9af5ee'), ('exporter', '#e98026', '#ffdc82')]:
+OUTPUT = '#e98026'
+HIGHLIGHT = '#ffdc82'
+
+for name, color, light in [('absorber', '#16b8cf', '#9af5ee'), ('exporter', OUTPUT, HIGHLIGHT)]:
     for face in ['front', 'side', 'top']:
         im = Image.new('RGB', (32, 32), METAL)
         d = ImageDraw.Draw(im)
@@ -58,3 +61,46 @@ d.polygon([(15, 11), (19, 15), (15, 19), (12, 15)], fill='#d7ffff')
 for box in [(12, 3, 18, 4), (12, 27, 18, 28), (3, 12, 4, 18), (27, 12, 28, 18)]:
     d.rectangle(box, fill='#a2ebed')
 save(im, 'item/network_core.png')
+
+# Recessed amber CRT, with a stepped signal trace and two bezel controls.
+im = Image.new('RGB', (32, 32), DARK)
+d = ImageDraw.Draw(im)
+d.rectangle((1, 1, 30, 30), fill=METAL, outline=EDGE)
+d.rectangle((3, 4, 28, 24), fill='#171813', outline='#89918a')
+d.rectangle((5, 6, 26, 22), fill='#24291d', outline='#4d4829')
+for y in range(8, 22, 4):
+    d.line((6, y, 25, y), fill='#343828')
+d.line([(6,16),(11,16),(13,12),(15,18),(18,10),(20,14),(25,14)], fill=OUTPUT, width=2)
+d.line((6,8,14,8),fill='#677052')
+d.rectangle((6,26,17,27),fill=DARK)
+d.rectangle((21,26,24,27),fill=OUTPUT)
+d.point((26,26),fill=HIGHLIGHT)
+save(im,'block/flow_monitor_front.png')
+
+# Guardian silhouette with raised arms, an etched brow and an exporter power cell.
+im = Image.new('RGBA',(32,32))
+d = ImageDraw.Draw(im)
+d.polygon([(2,12),(5,11),(10,15),(12,13),(20,13),(22,15),(27,11),(30,12),(28,19),(22,22),(21,28),(18,30),(14,30),(11,28),(10,22),(4,19)],fill='#a75421',outline=DARK,width=2)
+d.polygon([(4,13),(9,16),(10,19),(6,17)],fill=HIGHLIGHT)
+d.polygon([(28,13),(23,16),(22,19),(26,17)],fill=HIGHLIGHT)
+d.rectangle((10,3,21,15),fill=OUTPUT,outline=DARK,width=2)
+d.rectangle((12,5,19,6),fill=HIGHLIGHT)
+d.rectangle((12,9,14,10),fill=DARK)
+d.rectangle((17,9,19,10),fill=DARK)
+d.rectangle((15,10,16,13),fill=HIGHLIGHT)
+d.polygon([(16,16),(21,20),(16,26),(11,20)],fill=METAL,outline=OUTPUT)
+d.rectangle((15,19,17,21),fill=HIGHLIGHT)
+save(im,'item/network_totem.png')
+
+im = Image.new('RGBA',(32,32))
+d = ImageDraw.Draw(im)
+for x,y in [(14,5),(19,3),(24,6)]:
+    d.line((x,y,x-6,y+15),fill='#c19865',width=2)
+    d.polygon([(x-2,y+1),(x,y-2),(x+2,y-1),(x+1,y+3),(x-2,y+5)],fill=HIGHLIGHT,outline='#9d592e')
+d.polygon([(10,10),(25,15),(18,29),(12,31),(5,27),(5,23)],fill=METAL,outline=DARK,width=2)
+d.polygon([(10,10),(25,15),(24,18),(9,13)],fill=OUTPUT,outline='#683e29')
+d.line((9,11,23,16),fill=HIGHLIGHT)
+d.polygon([(7,20),(20,17),(19,20),(6,24)],fill='#b86730')
+d.line((7,24,15,28,18,27),fill=OUTPUT,width=2)
+d.rectangle((12,19,15,21),fill=HIGHLIGHT,outline='#6b4025')
+save(im,'item/network_quiver.png')

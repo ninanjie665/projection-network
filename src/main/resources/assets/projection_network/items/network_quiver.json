@@ -1,0 +1,6 @@
+{
+  "model": {
+    "model": "projection_network:item/network_quiver",
+    "type": "minecraft:model"
+  }
+}

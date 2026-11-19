@@ -12,6 +12,7 @@
     "client": ["dev.projectionnetwork.client.ProjectionClient"],
     "jei_mod_plugin": ["dev.projectionnetwork.compat.jei.ProjectionJeiPlugin"]
   },
+  "mixins": ["projection_network.mixins.json"],
   "depends": {
     "fabricloader": ">=0.20.1",
     "minecraft": "26.3",

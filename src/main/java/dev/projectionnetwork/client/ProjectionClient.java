@@ -1,6 +1,8 @@
 package dev.projectionnetwork.client;
 
 import dev.projectionnetwork.ProjectionNetwork;
+import dev.projectionnetwork.gear.GearProtocol;
+import dev.projectionnetwork.gear.NetworkGear;
 import dev.projectionnetwork.network.Protocol;
 import dev.projectionnetwork.network.MachineProtocol;
 import net.fabricmc.api.ClientModInitializer;
@@ -11,10 +13,30 @@ import net.minecraft.client.KeyMapping;
 import com.mojang.blaze3d.platform.InputConstants;
 
 public final class ProjectionClient implements ClientModInitializer {
+    private static String totemCount="0";
     @Override public void onInitializeClient() {
         var key = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.projection_network.open", InputConstants.KEY_N, KeyMapping.Category.register(ProjectionNetwork.id("keys"))));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            while (key.consumeClick()) if (client.player != null && client.gui.screen() == null) client.gui.setScreen(new NetworkScreen());
+            while(key.consumeClick()){
+                if(client.player!=null&&client.gui.screen()==null&&ClientPlayNetworking.canSend(GearProtocol.Request.TYPE))
+                    ClientPlayNetworking.send(new GearProtocol.Request("terminal","",0));
+            }
+        });
+        net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback.EVENT.register((stack,ctx,flag,lines)->{
+            if(stack.is(ProjectionNetwork.NETWORK_TOTEM))lines.add(net.minecraft.network.chat.Component.literal("网络不死图腾："+totemCount).withStyle(net.minecraft.ChatFormatting.GRAY));
+        });
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler,client)->{
+            totemCount="0";NetworkGear.clientHasAmmo=false;
+        });
+        ClientPlayNetworking.registerGlobalReceiver(GearProtocol.State.TYPE,(packet,ctx)->{
+            var data=com.google.gson.JsonParser.parseString(packet.json()).getAsJsonObject();var mc=ctx.client();
+            switch(data.get("type").getAsString()){
+                case "terminal" -> {if(mc.gui.screen()==null)mc.gui.setScreen(new NetworkScreen());}
+                case "stock" -> {totemCount=data.get("count").getAsString();NetworkGear.clientHasAmmo=data.get("ammo").getAsBoolean();}
+                case "quiver" -> mc.gui.setScreen(new QuiverScreen(data));
+                case "quiver_page" -> {if(mc.gui.screen() instanceof QuiverScreen q)q.refresh(data);}
+                case "done" -> {if(mc.gui.screen() instanceof QuiverScreen)mc.gui.setScreen(null);}
+            }
         });
         ClientPlayNetworking.registerGlobalReceiver(Protocol.Response.TYPE, (payload, context) -> {
             if (context.client().gui.screen() instanceof NetworkScreen screen) screen.receive(payload.json());

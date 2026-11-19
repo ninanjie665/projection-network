@@ -5,5 +5,7 @@
   "itemGroup.projection_network": "Projection Network",
   "item.projection_network.network_core": "Projection Network Core",
   "key.projection_network.open": "Open Projection Network",
-  "block.projection_network.flow_monitor": "Network Flow Monitor"
+  "block.projection_network.flow_monitor": "Network Flow Monitor",
+  "item.projection_network.network_totem": "Network Totem",
+  "item.projection_network.network_quiver": "Network Quiver"
 }

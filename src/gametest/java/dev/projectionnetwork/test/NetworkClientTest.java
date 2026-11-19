@@ -43,6 +43,8 @@ public class NetworkClientTest implements FabricClientGameTest {
         try(var world=context.worldBuilder().create()){
             savedWorld=world.getWorldSave();
             world.getConnection().waitForChunksDownload();
+            context.getInput().pressKey(InputConstants.KEY_N);context.waitTicks(15);
+            context.runOnClient(mc->{if(mc.gui.screen()!=null)throw new AssertionError("Unbound player opened terminal");});
             world.getServer().runOnServer(server->{var player=world.getConnection().getServerPlayer();var repo=NetworkRepository.get(server);var n=repo.createOrBind(player.getUUID());
                 try(var tx=n.inventory().begin()){
                     tx.add(ItemKeys.of(new ItemStack(Items.OAK_LOG),server.registryAccess()),BigInteger.valueOf(128));
@@ -69,8 +71,14 @@ public class NetworkClientTest implements FabricClientGameTest {
             context.takeScreenshot("network-cursor-split");
             click(context,32,287,1);
             context.runOnClient(mc->{if(mc.player.getInventory().getItem(1).getCount()!=1||mc.player.inventoryMenu.getCarried().getCount()!=15)throw new IllegalStateException("Right place did not move one");});
-            click(context,14,287,0);click(context,14,287,0,true);click(context,32,287,0,true);
+            click(context,14,287,0);
+            var pixels=context.computeOnClient(mc->{var s=mc.gui.screen();float z=(Float)field(s,"scale");
+                return new double[]{((Float)field(s,"originX")+14*z)*mc.getWindow().getWidth()/s.width,
+                        ((Float)field(s,"originY")+287*z)*mc.getWindow().getHeight()/s.height,18*z*mc.getWindow().getWidth()/s.width};});
+            var input=context.getInput();input.setCursorPos(pixels[0],pixels[1]);input.holdShift();input.holdMouse(1);context.waitTicks(2);
+            input.setCursorPos(pixels[0]+pixels[2],pixels[1]);context.waitTicks(3);input.releaseMouse(1);input.releaseShift();context.waitTicks(12);
             world.getServer().runOnServer(server->{var p=world.getConnection().getServerPlayer();var stock=NetworkRepository.get(server).bound(p.getUUID()).inventory();
+                if(!FlowRates.rates(NetworkRepository.get(server).bound(p.getUUID()),FlowRates.now()).isEmpty())throw new AssertionError("Manual deposit counted as machine input");
                 if(!stock.count(ItemKeys.of(new ItemStack(Items.IRON_INGOT),server.registryAccess())).equals(BigInteger.valueOf(32)))throw new IllegalStateException("Slot click failed to deposit 32 iron");});
             click(context,-15,40,0);if(!first(context).is(Items.IRON_INGOT))throw new IllegalStateException("Quantity ascending did not show smallest first: "+first(context));
             click(context,-15,63,0);if(!first(context).is(Items.DIAMOND))throw new IllegalStateException("Quantity descending did not show huge count first");
@@ -168,17 +176,18 @@ public class NetworkClientTest implements FabricClientGameTest {
                 p.level().setBlockAndUpdate(pos,ProjectionNetwork.MONITOR.defaultBlockState());
                 var m=(MachineEntity)p.level().getBlockEntity(pos);m.owner=p.getUUID();m.network=networkId[0];
                 var network=NetworkRepository.get(server).bound(p.getUUID());
-                FlowRates.record(network,FlowRates.now(),new ItemStack(Items.IRON_INGOT),1000,true);
+                FlowRates.record(network,FlowRates.now(),new ItemStack(Items.IRON_INGOT),2,true);
+                FlowRates.record(network,FlowRates.now(),new ItemStack(Items.IRON_INGOT),1,false);
                 MachineProtocol.open(p,m);
             });
             context.waitForScreen(MachineScreen.class);
             context.runOnClient(mc->{var r=(com.google.gson.JsonObject)field(mc.gui.screen(),"state");
-                if(!r.get("monitor").getAsBoolean()||r.getAsJsonArray("rates").asList().stream().noneMatch(row->row.getAsJsonArray().get(1).getAsLong()==1000))throw new AssertionError("Monitor input row missing");
+                if(!r.get("monitor").getAsBoolean()||r.getAsJsonArray("rates").asList().stream().noneMatch(row->row.getAsJsonArray().get(1).getAsLong()==2&&row.getAsJsonArray().get(2).getAsLong()==1))throw new AssertionError("Monitor input row missing");
             });
             context.takeScreenshot("flow-monitor");context.getInput().pressKey(InputConstants.KEY_ESCAPE);context.waitTicks(5);
             context.runOnClient(mc->{
                 net.minecraft.world.item.CreativeModeTabs.tryRebuildTabContents(mc.level.enabledFeatures(),true,mc.level.registryAccess());
-                if(ProjectionNetwork.TAB.getDisplayItems().size()!=4||!ProjectionNetwork.TAB.contains(new ItemStack(ProjectionNetwork.CORE))||!ProjectionNetwork.TAB.contains(new ItemStack(ProjectionNetwork.ABSORBER))||!ProjectionNetwork.TAB.contains(new ItemStack(ProjectionNetwork.EXPORTER)))throw new IllegalStateException("Creative tab entries missing");
+                if(ProjectionNetwork.TAB.getDisplayItems().size()!=6||!ProjectionNetwork.TAB.contains(new ItemStack(ProjectionNetwork.CORE))||!ProjectionNetwork.TAB.contains(new ItemStack(ProjectionNetwork.ABSORBER))||!ProjectionNetwork.TAB.contains(new ItemStack(ProjectionNetwork.EXPORTER)))throw new IllegalStateException("Creative tab entries missing");
             });
             reopened.getServer().runOnServer(server->reopened.getConnection().getServerPlayer().setGameMode(net.minecraft.world.level.GameType.CREATIVE));context.waitTicks(10);
             context.runOnClient(mc->{
@@ -187,6 +196,30 @@ public class NetworkClientTest implements FabricClientGameTest {
             });context.waitTicks(20);
             context.runOnClient(mc->{var screen=(net.fabricmc.fabric.api.client.creativetab.v1.FabricCreativeModeInventoryScreen)mc.gui.screen();if(screen.getSelectedTab()!=ProjectionNetwork.TAB)throw new IllegalStateException("Creative tab selection was lost");});
             context.takeScreenshot("creative-projection-network");context.getInput().pressKey(InputConstants.KEY_ESCAPE);context.waitTicks(5);
+            reopened.getServer().runOnServer(server->{
+                var p=reopened.getConnection().getServerPlayer();var repo=NetworkRepository.get(server);
+                var stock=repo.bound(p.getUUID()).inventory();
+                try(var tx=stock.begin()){
+                    tx.add(ItemKeys.of(new ItemStack(Items.SPECTRAL_ARROW),p.registryAccess()),BigInteger.valueOf(17));
+                    tx.add(ItemKeys.of(new ItemStack(Items.TOTEM_OF_UNDYING),p.registryAccess()),BigInteger.valueOf(6253));
+                    tx.commit();
+                }
+                repo.changed();p.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND,new ItemStack(ProjectionNetwork.QUIVER));
+                ProjectionNetwork.QUIVER.use(p.level(),p,net.minecraft.world.InteractionHand.OFF_HAND);
+            });
+            context.waitFor(mc->mc.gui.screen()!=null&&mc.gui.screen().getClass().getSimpleName().equals("QuiverScreen"));
+            context.waitTicks(8);context.takeScreenshot("network-quiver");
+            context.runOnClient(mc->{
+                var lines=net.minecraft.client.gui.screens.Screen.getTooltipFromItem(mc,new ItemStack(ProjectionNetwork.NETWORK_TOTEM));
+                if(lines.stream().noneMatch(line->line.getString().contains("6253")))throw new AssertionError("Exact network totem count missing");
+                var screen=mc.gui.screen();var e=new MouseButtonEvent(screen.width/2-40,screen.height/2-38,new MouseButtonInfo(1,0));
+                screen.mouseClicked(e,false);screen.mouseReleased(e);
+            });
+            context.waitFor(mc->mc.gui.screen()==null);
+            reopened.getServer().runOnServer(server->{var p=reopened.getConnection().getServerPlayer();
+                String key=dev.projectionnetwork.gear.NetworkGear.selected(p,p.getOffhandItem());
+                if(!ItemKeys.decode(key,p.registryAccess()).is(Items.SPECTRAL_ARROW))throw new AssertionError("Quiver selection missing");
+            });
             // Leave the world with the terminal open and physical items on the cursor.
             context.setScreen(NetworkScreen::new);context.waitTicks(20);
             context.runOnClient(mc->((net.minecraft.client.gui.components.EditBox)field(mc.gui.screen(),"search")).setValue("minecraft:oak_log"));context.waitTicks(25);

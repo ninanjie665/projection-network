@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " FA",
+    "LCL",
+    " LL"
+  ],
+  "key": {
+    "A": "minecraft:arrow",
+    "F": "minecraft:feather",
+    "L": "minecraft:leather",
+    "C": "projection_network:network_core"
+  },
+  "result": {
+    "id": "projection_network:network_quiver"
+  }
+}

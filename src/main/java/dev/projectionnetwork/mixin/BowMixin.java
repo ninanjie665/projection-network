@@ -1,0 +1,17 @@
+package dev.projectionnetwork.mixin;
+
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import dev.projectionnetwork.gear.NetworkGear;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.*;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+
+@Mixin(BowItem.class)
+abstract class BowMixin {
+    @WrapOperation(method={"use","releaseUsing"},at=@At(value="INVOKE",target="Lnet/minecraft/world/entity/player/Player;getProjectile(Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/world/item/ItemStack;"))
+    private ItemStack projectionNetwork$arrow(Player player,ItemStack weapon,Operation<ItemStack> original){
+        return NetworkGear.projectile(player,weapon,original.call(player,weapon));
+    }
+}

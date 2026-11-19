@@ -54,7 +54,6 @@ public final class ContainerInteraction {
         if (!output && !shift && !carried.isEmpty()) {
             String heldKey=ItemKeys.of(carried,player.registryAccess());int amount=right?1:carried.getCount();
             try(var tx=repo.bound(player.getUUID()).inventory().begin()) {tx.add(heldKey,BigInteger.valueOf(amount));tx.commit();}
-            FlowRates.record(repo.bound(player.getUUID()),FlowRates.now(),carried,amount,true);
             player.inventoryMenu.setCarried(carried.copyWithCount(carried.getCount()-amount));
             repo.changed();player.inventoryMenu.broadcastChanges();return "存入 "+amount+" 件";
         }
@@ -93,7 +92,6 @@ public final class ContainerInteraction {
             }
             tx.commit();player.inventoryMenu.setCarried(target.copyWithCount(wanted+(carried.isEmpty()?0:carried.getCount())));
         }
-        FlowRates.record(repo.bound(player.getUUID()),FlowRates.now(),target,wanted,false);
         repo.changed();player.inventoryMenu.broadcastChanges();return "拿起 "+wanted+" 件"+(stock.compareTo(BigInteger.valueOf(wanted))<0?"；缺货已自动合成，余量留在网络":"");
     }
 }

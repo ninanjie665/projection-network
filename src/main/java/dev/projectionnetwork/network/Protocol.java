@@ -101,6 +101,19 @@ public final class Protocol {
                     };
                 }
                 case "deposit", "deposit_all" -> message = "实际存入 " + InventoryService.deposit(player, repository, action.equals("deposit_all")) + " 件";
+                case "drag_deposit" -> {
+                    var slots=request.getAsJsonObject("slots");
+                    if(slots.size()>36)throw new IllegalArgumentException("槽位过多");
+                    long moved=0;
+                    for(var entry:slots.entrySet()){
+                        int slot=Integer.parseInt(entry.getKey());
+                        if(slot<0||slot>=36)throw new IllegalArgumentException("背包槽位无效");
+                        var stack=player.getInventory().getItem(slot);
+                        if(!stack.isEmpty()&&ContainerInteraction.token(stack,player.registryAccess()).equals(entry.getValue().getAsString()))
+                            moved+=InventoryService.depositSlot(player,repository,slot,ItemKeys.of(stack,player.registryAccess()),stack.getCount());
+                    }
+                    message="实际存入 "+moved+" 件";
+                }
                 case "deposit_slot" -> message="实际存入 "+InventoryService.depositSlot(player,repository,request.get("slot").getAsInt(),string(request,"key",24000),Integer.parseInt(string(request,"n",6)))+" 件";
                 case "wheel_take" -> message="取出 "+InventoryService.withdraw(player,repository,string(request,"key",24000),BigInteger.ONE)+" 件";
                 case "take", "take_all" -> {

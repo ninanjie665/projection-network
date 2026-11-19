@@ -5,5 +5,7 @@
   "itemGroup.projection_network": "投影网络",
   "item.projection_network.network_core": "投影网络核心",
   "key.projection_network.open": "打开投影网络",
-  "block.projection_network.flow_monitor": "网络流量监视器"
+  "block.projection_network.flow_monitor": "网络流量监视器",
+  "item.projection_network.network_totem": "网络图腾",
+  "item.projection_network.network_quiver": "网络箭袋"
 }

@@ -19,6 +19,43 @@ import java.math.BigInteger;
 import java.util.*;
 
 public class NetworkGameTests {
+    @GameTest(maxTicks=60) public void networkTotemProtectsOnce(GameTestHelper helper){
+        var level=helper.getLevel();var p=helper.makeMockServerPlayerInLevel();p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        var n=NetworkRepository.get(level.getServer()).createOrBind(p.getUUID());
+        p.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());
+        add(helper,n,Items.TOTEM_OF_UNDYING,1);
+        p.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND,new ItemStack(ProjectionNetwork.NETWORK_TOTEM));
+        p.hurtServer(level,p.damageSources().generic(),1000);
+        check(p.isAlive()&&p.getHealth()==1&&p.getOffhandItem().is(ProjectionNetwork.NETWORK_TOTEM),"Network totem did not rescue the player");
+        check(dev.projectionnetwork.gear.NetworkGear.totems(p,n).count().signum()==0,"Totem was not debited");
+        helper.runAfterDelay(25,()->{p.hurtServer(level,p.damageSources().generic(),2000);
+            check(!p.isAlive(),"Empty network protected player");helper.succeed();});
+    }
+    @GameTest public void networkAmmunitionThroughVanillaWeapons(GameTestHelper helper){
+        var level=helper.getLevel();var p=helper.makeMockServerPlayerInLevel();p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        var n=NetworkRepository.get(level.getServer()).createOrBind(p.getUUID());
+        String key=ItemKeys.of(new ItemStack(Items.SPECTRAL_ARROW),p.registryAccess());
+        add(helper,n,Items.SPECTRAL_ARROW,5);
+        var bag=new ItemStack(ProjectionNetwork.QUIVER);dev.projectionnetwork.gear.NetworkGear.select(bag,key);p.getInventory().setItem(12,bag);
+        var enchant=level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getOrThrow(net.minecraft.world.item.enchantment.Enchantments.INFINITY);
+        int expected=5;
+        for(boolean infinite:new boolean[]{false,true})for(var type:List.of(Items.BOW,Items.CROSSBOW)){
+            var weapon=new ItemStack(type);if(infinite)weapon.enchant(enchant,1);
+            p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,weapon);
+            if(type==Items.BOW){
+                check(!type.releaseUsing(weapon,level,p,type.getUseDuration(weapon,p)),"Uncharged bow fired");
+                check(type.releaseUsing(weapon,level,p,type.getUseDuration(weapon,p)-25),"Bow failed with network arrows");
+            }else{
+                type.onUseTick(level,p,weapon,type.getUseDuration(weapon,p)-40);
+                check(CrossbowItem.isCharged(weapon),"Crossbow failed with network arrows");
+                var ammo=weapon.get(DataComponents.CHARGED_PROJECTILES).itemCopies().findFirst().orElseThrow();
+                check(ammo.is(Items.SPECTRAL_ARROW)&&ammo.has(DataComponents.INTANGIBLE_PROJECTILE)==infinite,"Charged arrow type/pickup incorrect");
+            }
+            if(!infinite)expected--;
+            check(n.inventory().count(key).intValueExact()==expected,"Wrong network ammunition consumption");
+        }
+        check(FlowRates.rates(n,FlowRates.now()).isEmpty(),"Gear use counted as machine output");helper.succeed();
+    }
     @GameTest(padding=12) public void absorberTakesEveryNearbyStackInOneCycle(GameTestHelper helper){
         var level=helper.getLevel();var n=fresh(helper);var pos=helper.absolutePos(new BlockPos(1,2,1));
         while(Math.floorMod(level.getGameTime()+pos.asLong(),10)!=0)pos=pos.above();

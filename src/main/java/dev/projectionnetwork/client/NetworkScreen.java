@@ -143,11 +143,31 @@ public final class NetworkScreen extends AbstractContainerScreen<NetworkViewMenu
     }
     @Override protected void containerTick(){
         ticks++;if(debounce>0)debounce--;if(pending!=0&&System.currentTimeMillis()-sentAt>5000){pending=0;message="通信超时：结果未知，请查询库存；不会自动重试存取";}
+        flushDrag();
         if(!paused&&pending==0&&((queryDirty&&debounce==0)||ticks%40==0))send("query");
     }
     private double lx(double x){return (x-originX)/scale;}private double ly(double y){return (y-originY)/scale;}
     private MouseButtonEvent local(MouseButtonEvent e){return new MouseButtonEvent(lx(e.x()),ly(e.y()),e.buttonInfo());}
     private static boolean in(double x,double y,int a,int b,int w,int h){return x>=a&&x<a+w&&y>=b&&y<b+h;}
+    private final Set<Integer> visitedDragSlots=new HashSet<>();
+    private final Map<Integer,String> deposits=new LinkedHashMap<>();
+    private boolean depositing;
+    private double lastDragX,lastDragY;
+    private static int inventorySlot(double x,double y){
+        if(in(x,y,8,222,162,54))return 9+(int)(y-222)/18*9+(int)(x-8)/18;
+        return in(x,y,8,280,162,18)?(int)(x-8)/18:-1;
+    }
+    private void collectDrag(double x,double y){
+        int slot=inventorySlot(x,y);
+        if(slot<0||!visitedDragSlots.add(slot))return;
+        var stack=minecraft.player.getInventory().getItem(slot);
+        if(!stack.isEmpty())deposits.putIfAbsent(slot,ContainerInteraction.token(stack,minecraft.level.registryAccess()));
+    }
+    private void flushDrag(){
+        if(deposits.isEmpty()||pending!=0||paused)return;
+        var slots=new JsonObject();deposits.forEach((i,token)->slots.addProperty(i.toString(),token));
+        var extra=new JsonObject();extra.add("slots",slots);deposits.clear();send("drag_deposit",extra);
+    }
     private void click(String area,int slot,String key,MouseButtonEvent event){
         var extra=new JsonObject();extra.addProperty("area",area);extra.addProperty("slot",slot);extra.addProperty("key",key);
         extra.addProperty("button",event.button()==3?1:0);extra.addProperty("shift",event.hasShiftDown());
@@ -161,6 +181,9 @@ public final class NetworkScreen extends AbstractContainerScreen<NetworkViewMenu
         double x=lx(e.x()),y=ly(e.y());
         for(var child:children())if(child.mouseClicked(local(e),twice)){setFocused(child);if(e.button()==1)setDragging(true);return true;}
         setFocused(null);
+        if(e.button()==1 && (e.hasShiftDown() || minecraft.hasShiftDown()) && inventorySlot(x,y)>=0 && minecraft.player.inventoryMenu.getCarried().isEmpty()){
+            depositing=true;lastDragX=x;lastDragY=y;visitedDragSlots.clear();collectDrag(x,y);flushDrag();return true;
+        }
         if(pending!=0&&!pendingAction.equals("query"))return false;if(e.button()!=1&&e.button()!=3)return false;
         if(in(x,y,8,27,162,108)){int i=(int)(y-27)/18*9+(int)(x-8)/18;
             String key="";if(i<rows.size()){var row=rows.get(i);key=row.key;selected=key;template=key;
@@ -181,8 +204,16 @@ public final class NetworkScreen extends AbstractContainerScreen<NetworkViewMenu
         if(slot>=0){click("inventory",slot,"",e);return true;}
         if(in(x,y,173,27,7,108)){page=Math.clamp((int)((y-27)*pages/108),0,pages-1);queryDirty=true;return true;}return false;
     }
-    @Override public boolean mouseReleased(MouseButtonEvent e){setDragging(false);return getFocused()!=null&&getFocused().mouseReleased(local(e));}
-    @Override public boolean mouseDragged(MouseButtonEvent e,double x,double y){return getFocused()!=null&&getFocused().mouseDragged(local(e),x/scale,y/scale);}
+    @Override public boolean mouseReleased(MouseButtonEvent e){if(depositing){depositing=false;flushDrag();return true;}setDragging(false);return getFocused()!=null&&getFocused().mouseReleased(local(e));}
+    @Override public boolean mouseDragged(MouseButtonEvent e,double x,double y){
+        if(depositing){
+            if(e.button()!=1||!(e.hasShiftDown()||minecraft.hasShiftDown())){depositing=false;return false;}
+            double endX=lx(e.x()),endY=ly(e.y());
+            int steps=Math.max(1,(int)Math.ceil(Math.max(Math.abs(endX-lastDragX),Math.abs(endY-lastDragY))/6));
+            for(int i=1;i<=steps;i++)collectDrag(lastDragX+(endX-lastDragX)*i/steps,lastDragY+(endY-lastDragY)*i/steps);
+            lastDragX=endX;lastDragY=endY;return true;
+        }
+        return getFocused()!=null&&getFocused().mouseDragged(local(e),x/scale,y/scale);}
     @Override public void mouseMoved(double x,double y){super.mouseMoved(lx(x),ly(y));}
     @Override public boolean mouseScrolled(double mx,double my,double horizontal,double vertical){
         double x=lx(mx),y=ly(my);

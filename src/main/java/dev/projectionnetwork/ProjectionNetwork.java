@@ -38,6 +38,13 @@ public final class ProjectionNetwork implements ModInitializer {
             return InteractionResult.SUCCESS;
         }
     });
+    public static final Item NETWORK_TOTEM=Registry.register(BuiltInRegistries.ITEM,id("network_totem"),new Item(itemProperties("network_totem").stacksTo(1)));
+    public static final Item QUIVER=Registry.register(BuiltInRegistries.ITEM,id("network_quiver"),new Item(itemProperties("network_quiver").stacksTo(1)){
+        @Override public InteractionResult use(Level level,Player player,InteractionHand hand){
+            if(player instanceof net.minecraft.server.level.ServerPlayer p)dev.projectionnetwork.gear.GearProtocol.openQuiver(p,hand);
+            return InteractionResult.SUCCESS;
+        }
+    });
     public static final MachineBlock ABSORBER = registerMachine("absorber", false);
     public static final MachineBlock EXPORTER = registerMachine("exporter", true);
     public static final MachineBlock MONITOR = registerMachine("flow_monitor", false);
@@ -46,7 +53,7 @@ public final class ProjectionNetwork implements ModInitializer {
     public static final CreativeModeTab TAB = Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, id("main"),
             FabricCreativeModeTab.builder().title(Component.translatable("itemGroup.projection_network"))
                     .icon(() -> new ItemStack(CORE)).displayItems((parameters, entries) -> {
-                        entries.accept(CORE); entries.accept(ABSORBER); entries.accept(EXPORTER); entries.accept(MONITOR);
+                        entries.accept(CORE); entries.accept(ABSORBER); entries.accept(EXPORTER); entries.accept(MONITOR);entries.accept(NETWORK_TOTEM);entries.accept(QUIVER);
                     }).build());
     public static Identifier id(String path) { return Identifier.fromNamespaceAndPath(ID, path); }
     private static Item.Properties itemProperties(String name) { return new Item.Properties().setId(ResourceKey.create(Registries.ITEM, id(name))); }
@@ -57,6 +64,7 @@ public final class ProjectionNetwork implements ModInitializer {
         return block;
     }
     @Override public void onInitialize() {
+        dev.projectionnetwork.gear.GearProtocol.register();
         Protocol.register();
         MachineProtocol.register();
         ServerLifecycleEvents.SERVER_STARTED.register(NetworkRepository::get);

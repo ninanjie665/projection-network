@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " G ",
+    "CTC",
+    " R "
+  ],
+  "key": {
+    "G": "minecraft:gold_ingot",
+    "C": "minecraft:copper_ingot",
+    "T": "minecraft:totem_of_undying",
+    "R": "projection_network:network_core"
+  },
+  "result": {
+    "id": "projection_network:network_totem"
+  }
+}

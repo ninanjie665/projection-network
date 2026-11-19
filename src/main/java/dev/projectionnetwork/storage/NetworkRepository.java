@@ -62,6 +62,9 @@ public final class NetworkRepository {
             SERVERS.remove(server);
         }
     }
+    public Network accessible(UUID player){
+        return available()?networks.get(bindings.get(player)):null;
+    }
     public Network bound(UUID player) {
         requireAvailable();
         Network network = networks.get(bindings.get(player));
