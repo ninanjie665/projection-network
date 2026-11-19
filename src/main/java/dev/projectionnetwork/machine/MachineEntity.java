@@ -48,6 +48,10 @@ public final class MachineEntity extends BlockEntity {
         radius = Math.clamp(input.getIntOr("radius", 4), 1, 8);
         outputLimit = Math.clamp(input.getIntOr("outputLimit", 64), 1, 64);
     }
+    @Override public void preRemoveSideEffects(BlockPos pos,BlockState state){
+        MonitorIndex.update(this,false);
+        super.preRemoveSideEffects(pos,state);
+    }
     public static void tick(Level level, BlockPos pos, BlockState state, MachineEntity machine) {
         if (!machine.enabled) { machine.status = "已停用"; return; }
         if (machine.owner == null || machine.network == null) { machine.status = "等待绑定"; return; }

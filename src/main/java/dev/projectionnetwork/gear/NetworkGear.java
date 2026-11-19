@@ -62,12 +62,15 @@ public final class NetworkGear {
         return ItemStack.EMPTY;
     }
     public static String selected(ServerPlayer p,ItemStack quiver){
+        return selection(quiver);
+    }
+    public static String selection(ItemStack quiver){
         var custom=quiver.get(DataComponents.CUSTOM_DATA);
         if(custom!=null){
             var key=custom.copyTag().getString("projection_arrow");
             if(key.isPresent())return key.get();
         }
-        return ItemKeys.of(new ItemStack(Items.ARROW),p.registryAccess());
+        return "";
     }
     public static void select(ItemStack quiver,String key){
         CustomData.update(DataComponents.CUSTOM_DATA,quiver,tag->tag.putString("projection_arrow",key));

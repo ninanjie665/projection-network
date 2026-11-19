@@ -13,6 +13,7 @@ Write-Json 'assets/projection_network/lang/zh_cn.json' @{
     'block.projection_network.absorber' = '投影网络吸收器'
     'block.projection_network.exporter' = '投影网络输出器'
     'key.projection_network.open' = '打开投影网络'
+    'key.projection_network.monitor' = '打开流量监视器'
     'key.categories.projection_network.keys' = '投影网络'
     'itemGroup.projection_network' = '投影网络'
 }
@@ -24,6 +25,7 @@ Write-Json 'assets/projection_network/lang/en_us.json' @{
     'block.projection_network.absorber' = 'Network Absorber'
     'block.projection_network.exporter' = 'Network Exporter'
     'key.projection_network.open' = 'Open Projection Network'
+    'key.projection_network.monitor' = 'Open Network Flow Monitor'
     'key.categories.projection_network.keys' = 'Projection Network'
     'itemGroup.projection_network' = 'Projection Network'
 }

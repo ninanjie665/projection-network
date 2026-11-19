@@ -33,6 +33,7 @@ public final class MachineProtocol {
     }
     private static final Map<ServerPlayer,Session> SESSIONS = new WeakHashMap<>();
     public static void register(){
+        MonitorIndex.register();
         PayloadTypeRegistry.serverboundPlay().register(Request.TYPE,Request.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(State.TYPE,State.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(Request.TYPE,(payload,context)->handle(context.player(),payload.json));
@@ -41,12 +42,28 @@ public final class MachineProtocol {
     }
     public static void open(ServerPlayer player,MachineEntity machine){
         validate(player,machine);
+        MonitorIndex.update(machine,true);
         var repo=NetworkRepository.get(player.level().getServer());
         if(machine.network==null&&repo.available()){
             try{machine.network=repo.bound(player.getUUID()).id();machine.setChanged();}catch(IllegalStateException ignored){}
         }
         var session=new Session(machine,player.level().getGameTime());SESSIONS.put(player,session);
         send(player,session,true,"");
+    }
+    public static void remote(ServerPlayer player){
+        try{
+            validateRemote(player);
+            var session=new Session(null,player.level().getGameTime());
+            SESSIONS.put(player,session);send(player,session,true,"");
+        }catch(IllegalStateException e){player.sendSystemMessage(net.minecraft.network.chat.Component.literal(e.getMessage()));}
+    }
+    private static void validateRemote(ServerPlayer player){
+        if(!player.isAlive()||player.isSpectator()||player.containerMenu!=player.inventoryMenu)throw new IllegalStateException("请先关闭容器");
+        if(!MonitorIndex.has(player))throw new IllegalStateException("请先放置自己的流量监视器");
+        NetworkRepository.get(player.level().getServer()).bound(player.getUUID());
+    }
+    private static void validateSession(ServerPlayer player,Session session){
+        if(session.machine==null)validateRemote(player);else validate(player,session.machine);
     }
     public static void validate(ServerPlayer player,MachineEntity machine){
         var pos=machine.getBlockPos();
@@ -103,33 +120,37 @@ public final class MachineProtocol {
             session.lastTick=tick;
             String action=request.get("action").getAsString();
             if(action.equals("close")){SESSIONS.remove(player);return;}
-            if(session.machine.getBlockState().is(ProjectionNetwork.MONITOR)){
-                validate(player,session.machine);
+            if(session.machine==null||session.machine.getBlockState().is(ProjectionNetwork.MONITOR)){
+                validateSession(player,session);
                 if(action.equals("page")) session.page=Math.max(0,request.get("value").getAsInt());
                 else if(!action.equals("query"))throw new IllegalArgumentException("监视器仅支持查看");
             }else configure(player,session.machine,action,request.get("value").getAsInt());
             send(player,session,false,action.equals("query")?"":"配置已保存");
         }catch(RuntimeException e){
-            try{validate(player,session.machine);send(player,session,false,e.getMessage());}
+            try{validateSession(player,session);send(player,session,false,e.getMessage());}
             catch(RuntimeException invalid){SESSIONS.remove(player);var state=new JsonObject();state.addProperty("token",session.token.toString());state.addProperty("closed",true);state.addProperty("message",invalid.getMessage());ServerPlayNetworking.send(player,new State(state.toString()));}
         }
     }
     private static void send(ServerPlayer player,Session session,boolean open,String message){
         var m=session.machine;var state=new JsonObject();
         state.addProperty("open",open);state.addProperty("token",session.token.toString());state.addProperty("seq",session.sequence);
-        state.addProperty("exporter",((MachineBlock)m.getBlockState().getBlock()).exporter);
-        state.addProperty("enabled",m.enabled);state.addProperty("radius",m.radius);state.addProperty("limit",m.outputLimit);
-        state.addProperty("direction",m.getBlockState().getValue(MachineBlock.FACING).ordinal());
+        state.addProperty("exporter",m!=null&&((MachineBlock)m.getBlockState().getBlock()).exporter);
         var filters=new JsonArray();
-        for(String key:m.filters)filters.add(key==null?"":key);
-        state.add("filters",filters);state.addProperty("whitelist",m.whitelist);
+        if(m!=null){
+            state.addProperty("enabled",m.enabled);state.addProperty("radius",m.radius);state.addProperty("limit",m.outputLimit);
+            state.addProperty("direction",m.getBlockState().getValue(MachineBlock.FACING).ordinal());
+            for(String key:m.filters)filters.add(key==null?"":key);
+            state.addProperty("whitelist",m.whitelist);
+        }
+        state.add("filters",filters);
         var repo=NetworkRepository.get(player.level().getServer());
-        boolean monitor=m.getBlockState().is(ProjectionNetwork.MONITOR);
+        boolean monitor=m==null||m.getBlockState().is(ProjectionNetwork.MONITOR);
         state.addProperty("monitor",monitor);
-        state.addProperty("bound",m.network!=null);
+        state.addProperty("bound",m==null||m.network!=null);
         state.addProperty("available",repo.available());
         if(monitor){
-            var rates=repo.available()&&m.network!=null?FlowRates.rates(repo.authorized(m.network,player.getUUID()),FlowRates.now()):Map.<Integer,long[]>of();
+            var network=m==null?repo.accessible(player.getUUID()):repo.available()&&m.network!=null?repo.authorized(m.network,player.getUUID()):null;
+            var rates=network!=null?FlowRates.rates(network,FlowRates.now()):Map.<Integer,long[]>of();
             int pages=Math.max(1,(rates.size()+8)/9);
             session.page=Math.min(session.page,pages-1);
             state.addProperty("page",session.page);state.addProperty("pages",pages);
@@ -139,7 +160,7 @@ public final class MachineProtocol {
             });
             state.add("rates",rows);
         }
-        state.addProperty("status",repo.available()?m.status:repo.unavailableReason());state.addProperty("message",message);
+        state.addProperty("status",repo.available()?(m==null?"":m.status):repo.unavailableReason());state.addProperty("message",message);
         ServerPlayNetworking.send(player,new State(state.toString()));
     }
 }

@@ -66,7 +66,7 @@ final class QuiverScreen extends Screen {
     private int hit(double x, double y) {
         double dx = (x - width / 2f) / scale, dy = (y - height / 2f) / scale;
         double radius = Math.hypot(dx, dy);
-        if (radius < HUB || radius >= RADIUS) return -1;
+        if (radius < HUB) return -1;
         double angle = Math.atan2(dx, -dy) / STEP;
         int nearest = (int)Math.floor(angle + 0.5);
         if (Math.abs(angle - nearest) >= 22.0 / 45.0) return -1;
@@ -90,8 +90,15 @@ final class QuiverScreen extends Screen {
         return true;
     }
 
-    @Override public boolean mouseClicked(MouseButtonEvent event, boolean twice) {
-        return event.button() == 1 && select(hit(event.x(), event.y()));
+    @Override public boolean mouseReleased(MouseButtonEvent event) {
+        if(event.button()!=3)return false;
+        if(pending){onClose();return true;}
+        int index=keyboard>=0?keyboard:hit(event.x(),event.y());
+        if(index>=0)return select(index);
+        if(Math.hypot(event.x()-width/2f,event.y()-height/2f)<HUB*scale){
+            pending=true;send("clear",0);
+        }else onClose();
+        return true;
     }
 
     @Override public void mouseMoved(double x, double y) { keyboard = -1; }
@@ -136,7 +143,7 @@ final class QuiverScreen extends Screen {
             g.centeredText(font, NetworkScreen.compact(arrow.count()), x, y + 7, 0xFFFFE4B4);
         }
         g.centeredText(font, title, 0, -113, 0xFFFFE4B4);
-        int detail = focus >= 0 ? focus : equipped;
+        int detail = focus;
         if (detail >= 0) {
             Arrow arrow = arrows.get(detail);
             g.item(arrow.stack(), -8, -29);
@@ -150,11 +157,11 @@ final class QuiverScreen extends Screen {
             g.pose().popMatrix();
         } else {
             g.item(new ItemStack(ProjectionNetwork.QUIVER), -8, -18);
-            g.centeredText(font, arrows.isEmpty() ? "暂无箭矢" : "选择箭种", 0, 6, 0xFFFFE4B4);
+            g.centeredText(font, arrows.isEmpty() ? "暂无箭矢" : "无", 0, 6, 0xFFFFE4B4);
         }
         int pages = state.get("pages").getAsInt();
-        String hint = pages > 1 ? "左键选择  ·  滚轮翻页  " + (1 + state.get("page").getAsInt()) + "/" + pages
-                                : arrows.isEmpty() ? "Esc 关闭" : "左键选择  ·  Esc 关闭";
+        String hint = pages > 1 ? "松开右键确认  ·  滚轮翻页  " + (1 + state.get("page").getAsInt()) + "/" + pages
+                                : "松开确认  ·  中心清除  ·  Esc 取消";
         g.centeredText(font, hint, 0, 104, 0xFFF0EEE7);
         g.pose().popMatrix();
     }

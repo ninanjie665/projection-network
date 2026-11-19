@@ -7,5 +7,6 @@
   "key.projection_network.open": "打开投影网络",
   "block.projection_network.flow_monitor": "网络流量监视器",
   "item.projection_network.network_totem": "网络图腾",
-  "item.projection_network.network_quiver": "网络箭袋"
+  "item.projection_network.network_quiver": "网络箭袋",
+  "key.projection_network.monitor": "打开流量监视器"
 }

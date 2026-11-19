@@ -34,7 +34,7 @@ public final class MachineBlock extends BaseEntityBlock {
     }
     @Override public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
         if (!level.isClientSide() && placer instanceof Player player && level.getBlockEntity(pos) instanceof MachineEntity machine) {
-            machine.owner = player.getUUID(); machine.setChanged();
+            machine.owner = player.getUUID(); machine.setChanged(); MonitorIndex.update(machine,true);
             try { machine.network = NetworkRepository.get(level.getServer()).bound(player.getUUID()).id(); }
             catch (IllegalStateException e) { player.sendSystemMessage(Component.literal(e.getMessage())); }
         }

@@ -28,9 +28,9 @@ public class NetworkClientTest implements FabricClientGameTest {
     private static Object field(Object target,String name){try{var f=target.getClass().getDeclaredField(name);f.setAccessible(true);return f.get(target);}catch(ReflectiveOperationException e){throw new AssertionError(e);}}
     private static void machineClick(ClientGameTestContext context,int x,int y){
         context.waitFor(mc->{if(((Long)field(mc.gui.screen(),"pending"))!=0L)return false;var s=mc.gui.screen();
-            int height=312;
-            float scale=Math.min(1f,Math.min((s.width-8f)/196,(s.height-8f)/height));
-            var e=new MouseButtonEvent((s.width-196*scale)/2+x*scale,(s.height-height*scale)/2+y*scale,new MouseButtonInfo(1,0));
+            int height=246;
+            float scale=Math.min(1f,Math.min((s.width-8f)/221,(s.height-8f)/height));
+            var e=new MouseButtonEvent((s.width-221*scale)/2+x*scale,(s.height-height*scale)/2+y*scale,new MouseButtonInfo(1,0));
             s.mouseClicked(e,false);s.mouseReleased(e);return true;});context.waitTicks(8);context.waitFor(mc->((Long)field(mc.gui.screen(),"pending"))==0L);
     }
     private static ItemStack first(ClientGameTestContext context){
@@ -152,9 +152,9 @@ public class NetworkClientTest implements FabricClientGameTest {
                     MachineProtocol.open(p,m);
                 });
                 context.waitForScreen(MachineScreen.class);context.waitTicks(10);
-                machineClick(context,40,36);
-                machineClick(context,exporter?18:176,84);
-                if(exporter){machineClick(context,40,60);machineClick(context,23,267);}
+                machineClick(context,207,38);
+                machineClick(context,exporter?25:167,38);
+                if(exporter){machineClick(context,207,110);machineClick(context,23,225);}
                 reopened.getServer().runOnServer(server->{var p=reopened.getConnection().getServerPlayer();var m=(MachineEntity)p.level().getBlockEntity(p.blockPosition().below());
                     if(m.enabled)throw new IllegalStateException("Machine GUI toggle did not reach server");
                     if(exporter){if(m.outputLimit!=63||m.filters[0]==null||m.getBlockState().getValue(MachineBlock.FACING)!=net.minecraft.core.Direction.SOUTH)throw new IllegalStateException("Exporter GUI direction/filter failed");}
@@ -180,13 +180,17 @@ public class NetworkClientTest implements FabricClientGameTest {
                 FlowRates.record(network,FlowRates.now(),new ItemStack(Items.IRON_INGOT),1,false);
                 FlowRates.record(network,FlowRates.now(),new ItemStack(Items.GOLD_INGOT),1000,true);
                 FlowRates.record(network,FlowRates.now(),new ItemStack(Items.COPPER_INGOT),30,false);
-                MachineProtocol.open(p,m);
+                ProjectionNetwork.MONITOR.setPlacedBy(p.level(),pos,m.getBlockState(),p,new ItemStack(ProjectionNetwork.MONITOR));
             });
+            context.getInput().pressKey(InputConstants.KEY_J);
             context.waitForScreen(MachineScreen.class);
             context.runOnClient(mc->{var r=(com.google.gson.JsonObject)field(mc.gui.screen(),"state");
                 if(!r.get("monitor").getAsBoolean()||r.getAsJsonArray("rates").asList().stream().noneMatch(row->row.getAsJsonArray().get(1).getAsLong()==2&&row.getAsJsonArray().get(2).getAsLong()==1))throw new AssertionError("Monitor input row missing");
             });
             context.takeScreenshot("flow-monitor");context.getInput().pressKey(InputConstants.KEY_ESCAPE);context.waitTicks(5);
+            reopened.getServer().runOnServer(server->{var p=reopened.getConnection().getServerPlayer();p.level().removeBlock(p.blockPosition().above(2),false);});
+            context.getInput().pressKey(InputConstants.KEY_J);context.waitTicks(10);
+            context.runOnClient(mc->{if(mc.gui.screen()!=null)throw new AssertionError("Removed monitor still granted remote access");});
             context.runOnClient(mc->{
                 net.minecraft.world.item.CreativeModeTabs.tryRebuildTabContents(mc.level.enabledFeatures(),true,mc.level.registryAccess());
                 if(ProjectionNetwork.TAB.getDisplayItems().size()!=6||!ProjectionNetwork.TAB.contains(new ItemStack(ProjectionNetwork.CORE))||!ProjectionNetwork.TAB.contains(new ItemStack(ProjectionNetwork.ABSORBER))||!ProjectionNetwork.TAB.contains(new ItemStack(ProjectionNetwork.EXPORTER)))throw new IllegalStateException("Creative tab entries missing");
@@ -215,8 +219,12 @@ public class NetworkClientTest implements FabricClientGameTest {
                     tx.commit();
                 }
                 repo.changed();p.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND,new ItemStack(ProjectionNetwork.QUIVER));
-                ProjectionNetwork.QUIVER.use(p.level(),p,net.minecraft.world.InteractionHand.OFF_HAND);
+                p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,ItemStack.EMPTY);
+                p.inventoryMenu.broadcastChanges();
             });
+            context.waitTicks(8);
+            context.runOnClient(mc->mc.player.setXRot(-30));
+            context.getInput().holdMouse(3);
             context.waitFor(mc->mc.gui.screen()!=null&&mc.gui.screen().getClass().getSimpleName().equals("QuiverScreen"));
             context.waitTicks(8);
             var wheel=context.computeOnClient(mc->{
@@ -241,12 +249,18 @@ public class NetworkClientTest implements FabricClientGameTest {
                 var lines=net.minecraft.client.gui.screens.Screen.getTooltipFromItem(mc,new ItemStack(ProjectionNetwork.NETWORK_TOTEM));
                 if(lines.stream().noneMatch(line->line.getString().contains("6253")))throw new AssertionError("Exact network totem count missing");
             });
-            context.getInput().pressMouse(1);
+            context.getInput().releaseMouse(3);
             context.waitFor(mc->mc.gui.screen()==null);
+            context.waitFor(mc->net.minecraft.client.gui.screens.Screen.getTooltipFromItem(mc,mc.player.getOffhandItem()).stream().anyMatch(line->line.getString().contains("网络库存：17")));
             reopened.getServer().runOnServer(server->{var p=reopened.getConnection().getServerPlayer();
                 String key=dev.projectionnetwork.gear.NetworkGear.selected(p,p.getOffhandItem());
                 if(!ItemKeys.decode(key,p.registryAccess()).is(Items.SPECTRAL_ARROW))throw new AssertionError("Quiver selection missing");
             });
+            context.waitTicks(5);
+            context.getInput().holdMouse(3);context.waitFor(mc->mc.gui.screen()!=null&&mc.gui.screen().getClass().getSimpleName().equals("QuiverScreen"));
+            context.getInput().setCursorPos(context.computeOnClient(mc->mc.getWindow().getWidth()/2.0),context.computeOnClient(mc->mc.getWindow().getHeight()/2.0));
+            context.waitTicks(2);context.getInput().releaseMouse(3);context.waitFor(mc->mc.gui.screen()==null);
+            context.waitFor(mc->net.minecraft.client.gui.screens.Screen.getTooltipFromItem(mc,mc.player.getOffhandItem()).stream().anyMatch(line->line.getString().equals("当前箭种：无")));
             // Leave the world with the terminal open and physical items on the cursor.
             context.setScreen(NetworkScreen::new);context.waitTicks(20);
             context.runOnClient(mc->((net.minecraft.client.gui.components.EditBox)field(mc.gui.screen(),"search")).setValue("minecraft:oak_log"));context.waitTicks(25);

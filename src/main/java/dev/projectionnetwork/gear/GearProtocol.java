@@ -29,10 +29,18 @@ public final class GearProtocol {
     private record Menu(InteractionHand hand,ItemStack bag,List<Choice> choices,String token,int page){}
     private static final Map<ServerPlayer,Menu> menus=new WeakHashMap<>();
     private static final Map<ServerPlayer,String> lastStatus=new WeakHashMap<>();
+    public record Watch(String key) implements CustomPacketPayload {
+        public static final Type<Watch> TYPE=new Type<>(ProjectionNetwork.id("quiver_stock"));
+        public static final StreamCodec<RegistryFriendlyByteBuf,Watch> CODEC=StreamCodec.of((b,p)->b.writeUtf(p.key,24000),b->new Watch(b.readUtf(24000)));
+        public Type<?> type(){return TYPE;}
+    }
+    private static final Map<ServerPlayer,String> watched=new WeakHashMap<>();
     private static final int PAGE=8;
     private static void send(ServerPlayer p,JsonObject data){ServerPlayNetworking.send(p,new State(data.toString()));}
     private static JsonObject state(String type){var data=new JsonObject();data.addProperty("type",type);return data;}
     public static void register(){
+        PayloadTypeRegistry.serverboundPlay().register(Watch.TYPE,Watch.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(Watch.TYPE,(request,ctx)->watched.put(ctx.player(),request.key));
         PayloadTypeRegistry.serverboundPlay().register(Request.TYPE,Request.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(State.TYPE,State.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(Request.TYPE,(request,ctx)->handle(ctx.player(),request));
@@ -43,12 +51,14 @@ public final class GearProtocol {
                 var n=NetworkGear.network(p);var bag=NetworkGear.quiver(p);
                 boolean ammo=n!=null&&!bag.isEmpty()&&n.inventory().count(NetworkGear.selected(p,bag)).signum()>0;
                 String count=NetworkGear.totems(p,n).count().toString();
-                String status=count+"/"+ammo;
+                String key=watched.getOrDefault(p,"");
+                String arrows=n==null||key.isEmpty()?"0":n.inventory().count(key).toString();
+                String status=count+"/"+ammo+"/"+arrows+"/"+key;
                 if(status.equals(lastStatus.get(p)))continue;
-                lastStatus.put(p,status);var data=state("stock");data.addProperty("count",count);data.addProperty("ammo",ammo);send(p,data);
+                lastStatus.put(p,status);var data=state("stock");data.addProperty("count",count);data.addProperty("ammo",ammo);data.addProperty("watch",key);data.addProperty("arrows",arrows);send(p,data);
             }
         });
-        ServerPlayConnectionEvents.DISCONNECT.register((handler,server)->{menus.remove(handler.player);lastStatus.remove(handler.player);});
+        ServerPlayConnectionEvents.DISCONNECT.register((handler,server)->{menus.remove(handler.player);lastStatus.remove(handler.player);watched.remove(handler.player);});
     }
     private static boolean bound(ServerPlayer p){
         if(NetworkGear.network(p)!=null)return true;
@@ -58,6 +68,8 @@ public final class GearProtocol {
     public static void openQuiver(ServerPlayer p,InteractionHand hand){
         if(!bound(p)||!p.isAlive()||p.isSpectator())return;
         var bag=p.getItemInHand(hand);if(!bag.is(ProjectionNetwork.QUIVER))return;
+        var current=menus.get(p);
+        if(current!=null&&current.bag==bag&&current.hand==hand)return;
         var choices=new ArrayList<Choice>();
         NetworkGear.network(p).inventory().snapshot().forEach((key,count)->{
             var arrow=ItemKeys.decode(key,p.registryAccess());
@@ -77,6 +89,7 @@ public final class GearProtocol {
         data.add("rows",rows);send(p,data);
     }
     private static void handle(ServerPlayer p,Request r){
+        if(r.action.equals("monitor")){dev.projectionnetwork.network.MachineProtocol.remote(p);return;}
         if(r.action.equals("terminal")){
             if(bound(p)&&p.isAlive()&&!p.isSpectator()&&p.containerMenu==p.inventoryMenu)send(p,state("terminal"));
             return;
@@ -87,6 +100,7 @@ public final class GearProtocol {
         if(r.action.equals("close"))return;
         if(!p.isAlive()||p.isSpectator()||p.getItemInHand(menu.hand)!=menu.bag||!bound(p)){send(p,state("done"));return;}
         if(r.action.equals("page")){page(p,menu.hand,menu.bag,menu.choices,r.value,false);return;}
+        if(r.action.equals("clear")){NetworkGear.select(menu.bag,"");p.inventoryMenu.broadcastChanges();}
         int index=menu.page*PAGE+r.value;
         if(r.action.equals("select")&&r.value>=0&&r.value<PAGE&&index<menu.choices.size()){
             NetworkGear.select(menu.bag,menu.choices.get(index).key);p.inventoryMenu.broadcastChanges();

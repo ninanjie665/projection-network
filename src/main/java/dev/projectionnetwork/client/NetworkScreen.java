@@ -73,7 +73,7 @@ public final class NetworkScreen extends AbstractContainerScreen<NetworkViewMenu
         button("▲",-26,77,23,20,()->page(-1),"上一页；也可在仓库滚动滚轮");
         button("▼",-26,100,23,20,()->page(1),"下一页");
         modeButton=button(recipes?"库":"配",-26,123,23,20,()->{recipes=!recipes;selected="";rows.clear();modeButton.setMessage(Component.literal(recipes?"库":"配"));changedQuery();},"切换库存 / 原版工作台配方");
-        button("清空",70,153,34,16,()->{setGrid(Collections.nCopies(9,""));selected="";queryDirty=true;},"清空合成模板，不消耗物品");
+        button("×",70,153,16,16,()->{setGrid(Collections.nCopies(9,""));selected="";queryDirty=true;},"清空合成模板，不消耗物品");
         if(localNames.isEmpty()){
             for(var item:BuiltInRegistries.ITEM)localNames.put(BuiltInRegistries.ITEM.getId(item),item.getDefaultInstance().getHoverName().getString());
             nameOrder.addAll(localNames.keySet());var collator=Collator.getInstance(Locale.SIMPLIFIED_CHINESE);
@@ -84,7 +84,7 @@ public final class NetworkScreen extends AbstractContainerScreen<NetworkViewMenu
     private String sortLabel(){return savedSort.equals("name")?"名":"量";}
     private String directionLabel(){return savedDescending?"↓":"↑";}
     private Button button(String label,int x,int y,int w,int h,Runnable run,String tip){
-        var b=addRenderableWidget(Button.builder(Component.literal(label),unused->run.run()).bounds(x,y,w,h).build());actions.add(b);tips.put(b,tip);return b;
+        var b=addRenderableWidget(new NetworkButton(label,x,y,w,h,run));actions.add(b);tips.put(b,tip);return b;
     }
     private void changedQuery(){page=0;queryDirty=true;debounce=0;}
     private void page(int delta){page=Math.clamp(page+delta,0,pages-1);queryDirty=true;}
@@ -240,7 +240,7 @@ public final class NetworkScreen extends AbstractContainerScreen<NetworkViewMenu
     @Override public boolean keyPressed(KeyEvent e){if(e.key()==InputConstants.KEY_ESCAPE){onClose();return true;}return getFocused()!=null&&getFocused().keyPressed(e);}
     @Override public void onClose(){minecraft.gui.setScreen(null);}
     static void bevel(GuiGraphicsExtractor g,int x,int y,int w,int h,boolean inset){
-        g.fill(x,y,x+w,y+h,inset?0xFF8B8B8B:0xFFC6C6C6);int light=inset?0xFF373737:0xFFFFFFFF,dark=inset?0xFFFFFFFF:0xFF555555;
+        g.fill(x,y,x+w,y+h,inset?0xDF172128:0xDF202B33);int light=inset?0xFF48565F:0xFF728087,dark=inset?0xFF33414A:0xFF384650;
         g.fill(x,y,x+w,y+1,light);g.fill(x,y,x+1,y+h,light);g.fill(x,y+h-1,x+w,y+h,dark);g.fill(x+w-1,y,x+w,y+h,dark);
     }
     private void item(GuiGraphicsExtractor g,ItemStack stack,int x,int y,String count){
@@ -253,20 +253,20 @@ public final class NetworkScreen extends AbstractContainerScreen<NetworkViewMenu
         }else g.itemDecorations(font,stack,x,y);
     }
     @Override public void extractRenderState(GuiGraphicsExtractor g,int mouseX,int mouseY,float delta){
-        g.fill(0,0,width,height,0xA0101010);double mx=lx(mouseX),my=ly(mouseY);List<Component> tooltip=null;String hoveredCount=null;
-        g.pose().pushMatrix();g.pose().translate(originX,originY).scale(scale);g.fill(-2,-2,PANEL_WIDTH+2,PANEL_HEIGHT+2,0xFF181818);bevel(g,0,0,PANEL_WIDTH,PANEL_HEIGHT,false);
-        g.text(font,recipes?"物品目录":"投影网络",8,11,0xFF404040,false);
+        g.fill(0,0,width,height,0x52101920);double mx=lx(mouseX),my=ly(mouseY);List<Component> tooltip=null;String hoveredCount=null;
+        g.pose().pushMatrix();g.pose().translate(originX,originY).scale(scale);g.fill(-2,-2,PANEL_WIDTH+2,PANEL_HEIGHT+2,0x55313A40);bevel(g,0,0,PANEL_WIDTH,PANEL_HEIGHT,false);
+        g.text(font,recipes?"物品目录":"投影网络",8,11,0xFFFFE4B4,false);
         for(int i=0;i<Protocol.PAGE_SIZE;i++){int x=8+i%9*18,y=27+i/9*18;bevel(g,x,y,18,18,true);
-            if(i<rows.size()){var row=rows.get(i);if(row.key.equals(selected))g.fill(x+1,y+1,x+17,y+17,0xFFB6C8E5);item(g,row.stack,x+1,y+1,row.count,0.65f);
+            if(i<rows.size()){var row=rows.get(i);if(row.key.equals(selected))g.fill(x+1,y+1,x+17,y+17,0xFF83572F);item(g,row.stack,x+1,y+1,row.count,0.65f);
                 if(in(mx,my,x,y,18,18)){g.fill(x+1,y+1,x+17,y+17,0x40FFFFFF);tooltip=Screen.getTooltipFromItem(minecraft,row.stack);hoveredCount=row.count;}}}
         bevel(g,173,27,7,108,true);int thumb=pages<=1?104:Math.max(8,104/pages),ty=29+(pages<=1?0:page*(104-thumb)/(pages-1));bevel(g,175,ty,3,thumb,false);
-        g.text(font,font.plainSubstrByWidth(paused?"仓库暂停 · 请核对世界备份":stats,168),8,138,0xFF404040,false);
-        for(int i=0;i<9;i++){int x=8+i%3*18,y=153+i/3*18;bevel(g,x,y,18,18,true);if((craftedMask&(1<<i))!=0)g.fill(x+1,y+1,x+17,y+17,0xFF74B0BD);item(g,gridStacks[i],x+1,y+1,null);
+        g.text(font,font.plainSubstrByWidth(paused?"仓库暂停 · 请核对世界备份":stats,168),8,138,0xFFFFE4B4,false);
+        for(int i=0;i<9;i++){int x=8+i%3*18,y=153+i/3*18;bevel(g,x,y,18,18,true);if((craftedMask&(1<<i))!=0)g.fill(x+1,y+1,x+17,y+17,0xFF315D70);item(g,gridStacks[i],x+1,y+1,null);
             if(in(mx,my,x,y,18,18)&&!gridStacks[i].isEmpty())tooltip=Screen.getTooltipFromItem(minecraft,gridStacks[i]);}
         g.fill(77,178,95,183,0xFF8B8B8B);for(int i=0;i<8;i++)g.fill(94+i,173+i,95+i,188-i,0xFF8B8B8B);
         bevel(g,112,166,26,26,true);item(g,output,117,171,Integer.toString(output.getCount()));
         if(in(mx,my,112,166,26,26)&&!output.isEmpty())tooltip=Screen.getTooltipFromItem(minecraft,output);
-        g.text(font,craftedMask!=0?"蓝格：可合成":"缺货自动补齐",70,199,0xFF666666,false);g.text(font,"物品栏",8,211,0xFF404040,false);
+        if(craftedMask!=0)g.text(font,"蓝格：可合成",70,199,0xFF9CDDE2,false);g.text(font,"物品栏",8,211,0xFFFFE4B4,false);
         for(int i=0;i<36;i++){int x=8+i%9*18,y=i<9?280:222+(i/9-1)*18;bevel(g,x,y,18,18,true);var stack=minecraft.player.getInventory().getItem(i);item(g,stack,x+1,y+1,null);
             if(in(mx,my,x,y,18,18)&&!stack.isEmpty())tooltip=Screen.getTooltipFromItem(minecraft,stack);}
         search.extractRenderState(g,(int)mx,(int)my,delta);for(var button:actions)button.extractRenderState(g,(int)mx,(int)my,delta);for(var tip:tips.entrySet())if(tip.getKey().isMouseOver(mx,my))tooltip=List.of(Component.literal(tip.getValue()));
