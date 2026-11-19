@@ -291,7 +291,7 @@ public final class NetworkScreen extends AbstractContainerScreen<NetworkViewMenu
             ClientPlayNetworking.send(new Protocol.Close());
     }
     @Override public boolean isPauseScreen(){return false;}
-    private static String compact(String number){
+    static String compact(String number){
         BigInteger n=new BigInteger(number);if(n.compareTo(BigInteger.valueOf(1000))<0)return number;String[] units={"","k","M","G","T","P","E"};int group=(number.length()-1)/3;
         if(group>=units.length)return number.charAt(0)+"e"+(number.length()-1);int whole=number.length()-group*3;return number.substring(0,whole)+(number.charAt(whole)!='0'?"."+number.charAt(whole):"")+units[group];
     }

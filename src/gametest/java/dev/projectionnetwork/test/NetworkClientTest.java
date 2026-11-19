@@ -178,6 +178,8 @@ public class NetworkClientTest implements FabricClientGameTest {
                 var network=NetworkRepository.get(server).bound(p.getUUID());
                 FlowRates.record(network,FlowRates.now(),new ItemStack(Items.IRON_INGOT),2,true);
                 FlowRates.record(network,FlowRates.now(),new ItemStack(Items.IRON_INGOT),1,false);
+                FlowRates.record(network,FlowRates.now(),new ItemStack(Items.GOLD_INGOT),1000,true);
+                FlowRates.record(network,FlowRates.now(),new ItemStack(Items.COPPER_INGOT),30,false);
                 MachineProtocol.open(p,m);
             });
             context.waitForScreen(MachineScreen.class);
@@ -200,6 +202,14 @@ public class NetworkClientTest implements FabricClientGameTest {
                 var p=reopened.getConnection().getServerPlayer();var repo=NetworkRepository.get(server);
                 var stock=repo.bound(p.getUUID()).inventory();
                 try(var tx=stock.begin()){
+                    tx.add(ItemKeys.of(new ItemStack(Items.ARROW),p.registryAccess()),BigInteger.valueOf(384));
+                    for(var potion : List.of(net.minecraft.world.item.alchemy.Potions.HEALING, net.minecraft.world.item.alchemy.Potions.POISON,
+                            net.minecraft.world.item.alchemy.Potions.SWIFTNESS, net.minecraft.world.item.alchemy.Potions.SLOWNESS,
+                            net.minecraft.world.item.alchemy.Potions.STRENGTH, net.minecraft.world.item.alchemy.Potions.REGENERATION,
+                            net.minecraft.world.item.alchemy.Potions.WEAKNESS)) {
+                        var arrow = net.minecraft.world.item.alchemy.PotionContents.createItemStack(Items.TIPPED_ARROW, potion);
+                        tx.add(ItemKeys.of(arrow,p.registryAccess()),BigInteger.valueOf(32));
+                    }
                     tx.add(ItemKeys.of(new ItemStack(Items.SPECTRAL_ARROW),p.registryAccess()),BigInteger.valueOf(17));
                     tx.add(ItemKeys.of(new ItemStack(Items.TOTEM_OF_UNDYING),p.registryAccess()),BigInteger.valueOf(6253));
                     tx.commit();
@@ -208,13 +218,30 @@ public class NetworkClientTest implements FabricClientGameTest {
                 ProjectionNetwork.QUIVER.use(p.level(),p,net.minecraft.world.InteractionHand.OFF_HAND);
             });
             context.waitFor(mc->mc.gui.screen()!=null&&mc.gui.screen().getClass().getSimpleName().equals("QuiverScreen"));
-            context.waitTicks(8);context.takeScreenshot("network-quiver");
+            context.waitTicks(8);
+            var wheel=context.computeOnClient(mc->{
+                var screen=mc.gui.screen();
+                var state=(com.google.gson.JsonObject)field(screen,"state");
+                if(state.get("pages").getAsInt()!=2)throw new AssertionError("Wheel page count");
+                var rows=state.getAsJsonArray("rows");
+                int index=0;
+                while(!ItemKeys.decode(rows.get(index).getAsJsonObject().get("item").getAsString(),mc.level.registryAccess()).is(Items.SPECTRAL_ARROW))index++;
+                double a=index*Math.PI/4;
+                float scale=(Float)field(screen,"scale");
+                return new double[]{(screen.width/2f+72*scale*Math.sin(a))*mc.getWindow().getWidth()/screen.width,
+                        (screen.height/2f-72*scale*Math.cos(a))*mc.getWindow().getHeight()/screen.height};
+            });
+            context.getInput().scroll(-1);
+            context.waitFor(mc->((com.google.gson.JsonObject)field(mc.gui.screen(),"state")).get("page").getAsInt()==1);
+            context.getInput().scroll(1);
+            context.waitFor(mc->((com.google.gson.JsonObject)field(mc.gui.screen(),"state")).get("page").getAsInt()==0);
+            context.getInput().setCursorPos(wheel[0],wheel[1]);context.waitTicks(3);
+            context.takeScreenshot("network-quiver");
             context.runOnClient(mc->{
                 var lines=net.minecraft.client.gui.screens.Screen.getTooltipFromItem(mc,new ItemStack(ProjectionNetwork.NETWORK_TOTEM));
                 if(lines.stream().noneMatch(line->line.getString().contains("6253")))throw new AssertionError("Exact network totem count missing");
-                var screen=mc.gui.screen();var e=new MouseButtonEvent(screen.width/2-40,screen.height/2-38,new MouseButtonInfo(1,0));
-                screen.mouseClicked(e,false);screen.mouseReleased(e);
             });
+            context.getInput().pressMouse(1);
             context.waitFor(mc->mc.gui.screen()==null);
             reopened.getServer().runOnServer(server->{var p=reopened.getConnection().getServerPlayer();
                 String key=dev.projectionnetwork.gear.NetworkGear.selected(p,p.getOffhandItem());

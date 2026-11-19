@@ -25,11 +25,11 @@ public final class GearProtocol {
         public static final StreamCodec<RegistryFriendlyByteBuf,State> CODEC=StreamCodec.of((b,p)->b.writeUtf(p.json,250000),b->new State(b.readUtf(250000)));
         public Type<?> type(){return TYPE;}
     }
-    private record Choice(String key,String count){}
+    private record Choice(String type,String key,String count){}
     private record Menu(InteractionHand hand,ItemStack bag,List<Choice> choices,String token,int page){}
     private static final Map<ServerPlayer,Menu> menus=new WeakHashMap<>();
     private static final Map<ServerPlayer,String> lastStatus=new WeakHashMap<>();
-    private static final int PAGE=4;
+    private static final int PAGE=8;
     private static void send(ServerPlayer p,JsonObject data){ServerPlayNetworking.send(p,new State(data.toString()));}
     private static JsonObject state(String type){var data=new JsonObject();data.addProperty("type",type);return data;}
     public static void register(){
@@ -60,9 +60,11 @@ public final class GearProtocol {
         var bag=p.getItemInHand(hand);if(!bag.is(ProjectionNetwork.QUIVER))return;
         var choices=new ArrayList<Choice>();
         NetworkGear.network(p).inventory().snapshot().forEach((key,count)->{
-            if(ItemKeys.decode(key,p.registryAccess()).is(net.minecraft.tags.ItemTags.ARROWS))choices.add(new Choice(key,count.toString()));
+            var arrow=ItemKeys.decode(key,p.registryAccess());
+            if(arrow.is(net.minecraft.tags.ItemTags.ARROWS))
+                choices.add(new Choice(arrow.typeHolder().getRegisteredName(),key,count.toString()));
         });
-        choices.sort(Comparator.comparing(Choice::key));page(p,hand,bag,choices,0,true);
+        choices.sort(Comparator.comparing(Choice::type).thenComparing(Choice::key));page(p,hand,bag,choices,0,true);
     }
     private static void page(ServerPlayer p,InteractionHand hand,ItemStack bag,List<Choice> choices,int requested,boolean opening){
         int pages=Math.max(1,(choices.size()+PAGE-1)/PAGE),index=Math.clamp(requested,0,pages-1);

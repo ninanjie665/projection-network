@@ -1,4 +1,5 @@
 """Original pixel art. Run with Python + Pillow; generated PNGs are committed."""
+from math import atan2, degrees, hypot
 from pathlib import Path
 from PIL import Image, ImageDraw
 
@@ -104,3 +105,34 @@ d.polygon([(7,20),(20,17),(19,20),(6,24)],fill='#b86730')
 d.line((7,24,15,28,18,27),fill=OUTPUT,width=2)
 d.rectangle((12,19,15,21),fill=HIGHLIGHT,outline='#6b4025')
 save(im,'item/network_quiver.png')
+
+# Wheel layers share the hit-test radii used by QuiverScreen (96 and 47 GUI pixels).
+
+for layer in ['wheel', 'focus', 'equipped']:
+    size = 384
+    image = Image.new('RGBA', (size, size))
+    pixels = image.load()
+    for y in range(size):
+        for x in range(size):
+            dx, dy = (x + 0.5 - size / 2) / 2, (y + 0.5 - size / 2) / 2
+            radius = hypot(dx, dy)
+            angle = degrees(atan2(dx, -dy))
+            offset = abs((angle + 22.5) % 45 - 22.5)
+            if layer == 'wheel':
+                if radius < 44:
+                    pixels[x, y] = (14, 21, 27, 225)
+                elif radius < 45:
+                    pixels[x, y] = (130, 139, 142, 180)
+                elif 47 <= radius < 96 and offset < 22:
+                    if radius >= 94:
+                        pixels[x, y] = (119, 127, 132, 218)
+                    elif radius < 48:
+                        pixels[x, y] = (100, 111, 116, 210)
+                    else:
+                        pixels[x, y] = (25, 34, 42, 214)
+            elif abs(angle) < 22 and 47 <= radius < 96:
+                if layer == 'focus':
+                    pixels[x, y] = (255, 204, 122, 255) if radius >= 92 else (175, 94, 38, 220)
+                elif layer == 'equipped' and radius < 50:
+                    pixels[x, y] = (255, 211, 129, 255)
+    save(image, 'gui/quiver_' + layer + '.png')

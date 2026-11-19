@@ -92,6 +92,7 @@ public final class MachineScreen extends Screen {
                 rate(g,"+"+input,110,y,0xFF196235,0.8f);
                 rate(g,"-"+out,110,y+9,0xFF9B302B,0.8f);
                 rate(g,(net>0?"+":"")+net,162,y+4,net>0?0xFF196235:net<0?0xFF9B302B:0xFF505050,1f);
+                g.fill(8,y+17,W-8,y+18,0xFF969696);
                 y+=18;
             }
             if(y==45){

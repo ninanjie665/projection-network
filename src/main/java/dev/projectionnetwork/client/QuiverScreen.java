@@ -1,48 +1,164 @@
 package dev.projectionnetwork.client;
 
 import com.google.gson.JsonObject;
+import com.mojang.blaze3d.platform.InputConstants;
+import dev.projectionnetwork.ProjectionNetwork;
 import dev.projectionnetwork.gear.GearProtocol;
 import dev.projectionnetwork.storage.ItemKeys;
+import java.util.ArrayList;
+import java.util.List;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.ItemStack;
 
 final class QuiverScreen extends Screen {
+    private static final int RADIUS = 96;
+    private static final int HUB = 47;
+    private static final double STEP = Math.PI / 4;
+    private static final Identifier BASE = texture("wheel"), FOCUS = texture("focus"), EQUIPPED = texture("equipped");
+    private record Arrow(ItemStack stack, String count) {}
     private JsonObject state;
-    QuiverScreen(JsonObject state){super(Component.literal("网络箭袋"));this.state=state;}
-    void refresh(JsonObject next){state=next;init();}
-    private void send(String action,int value){ClientPlayNetworking.send(new GearProtocol.Request(action,state.get("token").getAsString(),value));}
-    @Override protected void init(){
-        clearWidgets();int x=width/2-99,y=height/2-72;int i=0;
-        for(var value:state.getAsJsonArray("rows")){
-            var row=value.getAsJsonObject();int slot=i++;
-            var stack=ItemKeys.decode(row.get("item").getAsString(),minecraft.level.registryAccess());
-            String name=(row.get("selected").getAsBoolean()?"✓ ":"")+stack.getHoverName().getString();
-            var button=Button.builder(Component.literal(font.plainSubstrByWidth(name,108)),b->send("select",slot))
-                    .bounds(x+26,y+24+slot*20,117,18).build();
-            button.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(stack.getHoverName().getString()+" × "+row.get("count").getAsString())));
-            addRenderableWidget(button);
-        }
-        int page=state.get("page").getAsInt(),pages=state.get("pages").getAsInt();
-        addRenderableWidget(Button.builder(Component.literal("◀"),b->send("page",page-1)).bounds(x+7,y+114,34,18).build()).active=page>0;
-        addRenderableWidget(Button.builder(Component.literal("▶"),b->send("page",page+1)).bounds(x+157,y+114,34,18).build()).active=page+1<pages;
+    private final List<Arrow> arrows = new ArrayList<>();
+    private int equipped, keyboard = -1;
+    private float scale;
+    private boolean pending;
+
+    QuiverScreen(JsonObject state) {
+        super(Component.literal("网络箭袋"));
+        this.state = state;
     }
-    @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float dt){
-        int x=width/2-99,y=height/2-72;
-        NetworkScreen.bevel(g,x,y,198,140,false);
-        g.text(font,"网络箭袋 · 选择箭种",x+8,y+8,0xFF493423,false);
-        int i=0;
-        for(var value:state.getAsJsonArray("rows")){
-            var row=value.getAsJsonObject();int yy=y+25+20*i++;
-            g.item(ItemKeys.decode(row.get("item").getAsString(),minecraft.level.registryAccess()),x+7,yy);
-            g.text(font,font.plainSubstrByWidth(row.get("count").getAsString(),46),x+146,yy+4,0xFF493423,false);
-        }
-        if(i==0)g.text(font,"网络中暂无箭矢",x+10,y+42,0xFF555555,false);
-        g.centeredText(font,(state.get("page").getAsInt()+1)+"/"+state.get("pages").getAsInt(),width/2,y+119,0xFF444444);
-        super.extractRenderState(g,mx,my,dt);
+
+    private static Identifier texture(String layer) {
+        return ProjectionNetwork.id("textures/gui/quiver_" + layer + ".png");
     }
-    @Override public void removed(){if(ClientPlayNetworking.canSend(GearProtocol.Request.TYPE))send("close",0);}
-    @Override public boolean isPauseScreen(){return false;}
+
+    void refresh(JsonObject next) {
+        state = next;
+        pending = false;
+        init();
+    }
+
+    @Override protected void init() {
+        scale = Math.min(1f, Math.min(width / 218f, height / 242f));
+        arrows.clear();
+        equipped = keyboard = -1;
+        for (var value : state.getAsJsonArray("rows")) {
+            var row = value.getAsJsonObject();
+            var stack = ItemKeys.decode(row.get("item").getAsString(), minecraft.level.registryAccess());
+            boolean selected = row.get("selected").getAsBoolean();
+            if (selected) equipped = arrows.size();
+            arrows.add(new Arrow(stack, row.get("count").getAsString()));
+        }
+    }
+
+    private void send(String action, int value) {
+        if (!ClientPlayNetworking.canSend(GearProtocol.Request.TYPE)) return;
+        ClientPlayNetworking.send(new GearProtocol.Request(action, state.get("token").getAsString(), value));
+    }
+
+    private int sector(int index) { return index * 8 / arrows.size(); }
+
+    private int hit(double x, double y) {
+        double dx = (x - width / 2f) / scale, dy = (y - height / 2f) / scale;
+        double radius = Math.hypot(dx, dy);
+        if (radius < HUB || radius >= RADIUS) return -1;
+        double angle = Math.atan2(dx, -dy) / STEP;
+        int nearest = (int)Math.floor(angle + 0.5);
+        if (Math.abs(angle - nearest) >= 22.0 / 45.0) return -1;
+        for (int i = 0; i < arrows.size(); i++)
+            if (sector(i) == Math.floorMod(nearest, 8)) return i;
+        return -1;
+    }
+
+    private boolean page(int offset) {
+        int target = state.get("page").getAsInt() + offset;
+        if (pending || target < 0 || target >= state.get("pages").getAsInt()) return false;
+        pending = true;
+        send("page", target);
+        return true;
+    }
+
+    private boolean select(int index) {
+        if (pending || index < 0 || index >= arrows.size()) return false;
+        pending = true;
+        send("select", index);
+        return true;
+    }
+
+    @Override public boolean mouseClicked(MouseButtonEvent event, boolean twice) {
+        return event.button() == 1 && select(hit(event.x(), event.y()));
+    }
+
+    @Override public void mouseMoved(double x, double y) { keyboard = -1; }
+
+    @Override public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
+        return vertical != 0 && page(vertical > 0 ? -1 : 1);
+    }
+
+    @Override public boolean keyPressed(KeyEvent event) {
+        int key = event.key();
+        if (key == InputConstants.KEY_PAGEUP || key == InputConstants.KEY_PAGEDOWN)
+            return page(key == InputConstants.KEY_PAGEUP ? -1 : 1);
+        if (!arrows.isEmpty() && (key == InputConstants.KEY_LEFT || key == InputConstants.KEY_RIGHT)) {
+            int from = keyboard >= 0 ? keyboard : equipped;
+            keyboard = from < 0 ? 0 : Math.floorMod(from + (key == InputConstants.KEY_RIGHT ? 1 : -1), arrows.size());
+            return true;
+        }
+        if (key == InputConstants.KEY_RETURN && keyboard >= 0) return select(keyboard);
+        return super.keyPressed(event);
+    }
+
+    private void layer(GuiGraphicsExtractor g, Identifier texture, int sector) {
+        g.pose().pushMatrix();
+        g.pose().rotate((float)(sector * STEP));
+        g.blit(texture, -RADIUS, -RADIUS, RADIUS, RADIUS, 0, 1, 0, 1);
+        g.pose().popMatrix();
+    }
+
+    @Override public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
+        g.fill(0, 0, width, height, 0x66101920);
+        g.pose().pushMatrix();
+        g.pose().translate(width / 2f, height / 2f).scale(scale);
+        int focus = keyboard >= 0 ? keyboard : hit(mx, my);
+        layer(g, BASE, 0);
+        if (focus >= 0) layer(g, FOCUS, sector(focus));
+        if (equipped >= 0) layer(g, EQUIPPED, sector(equipped));
+        for (int i = 0; i < arrows.size(); i++) {
+            double angle = sector(i) * STEP;
+            int x = (int)Math.round(72 * Math.sin(angle)), y = (int)Math.round(-72 * Math.cos(angle));
+            Arrow arrow = arrows.get(i);
+            g.item(arrow.stack(), x - 8, y - 11);
+            g.centeredText(font, NetworkScreen.compact(arrow.count()), x, y + 7, 0xFFFFE4B4);
+        }
+        g.centeredText(font, title, 0, -113, 0xFFFFE4B4);
+        int detail = focus >= 0 ? focus : equipped;
+        if (detail >= 0) {
+            Arrow arrow = arrows.get(detail);
+            g.item(arrow.stack(), -8, -29);
+            var lines = font.split(arrow.stack().getHoverName(), 77);
+            for (int i = 0; i < Math.min(2, lines.size()); i++)
+                g.centeredText(font, lines.get(i), 0, -8 + i * 10, 0xFFF7F2E9);
+            String count = "×" + arrow.count();
+            g.pose().pushMatrix();
+            g.pose().translate(0, 16).scale(Math.min(1f, 66f / font.width(count)));
+            g.centeredText(font, count, 0, 0, 0xFFFFC570);
+            g.pose().popMatrix();
+        } else {
+            g.item(new ItemStack(ProjectionNetwork.QUIVER), -8, -18);
+            g.centeredText(font, arrows.isEmpty() ? "暂无箭矢" : "选择箭种", 0, 6, 0xFFFFE4B4);
+        }
+        int pages = state.get("pages").getAsInt();
+        String hint = pages > 1 ? "左键选择  ·  滚轮翻页  " + (1 + state.get("page").getAsInt()) + "/" + pages
+                                : arrows.isEmpty() ? "Esc 关闭" : "左键选择  ·  Esc 关闭";
+        g.centeredText(font, hint, 0, 104, 0xFFF0EEE7);
+        g.pose().popMatrix();
+    }
+
+    @Override public void removed() { send("close", 0); }
+    @Override public boolean isPauseScreen() { return false; }
 }
