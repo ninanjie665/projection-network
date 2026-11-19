@@ -1,12 +1,16 @@
-"""Original pixel art. Run with Python + Pillow; generated PNGs are committed."""
+"""Generate the mod's pixel textures with Pillow. Run from any directory."""
 from math import atan2, degrees, hypot
 from pathlib import Path
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent / 'src/main/resources/assets/projection_network/textures'
-METAL = '#263440'
-EDGE = '#526673'
-DARK = '#0d1722'
+SIZE = 16
+METAL = '#52616b'
+EDGE = '#819098'
+DARK = '#263139'
+OUTPUT = '#e98a38'
+HIGHLIGHT = '#ffcb79'
+CYAN = '#22bbce'
 
 
 def save(image, path):
@@ -15,96 +19,139 @@ def save(image, path):
     image.save(target)
 
 
-OUTPUT = '#e98026'
-HIGHLIGHT = '#ffdc82'
+def item(name, pixels, palette):
+    rows = pixels.strip().splitlines()
+    assert len(rows) == SIZE and all(len(row) == SIZE for row in rows), name
+    image = Image.new('RGBA', (SIZE, SIZE))
+    for y, row in enumerate(rows):
+        for x, char in enumerate(row):
+            if char != '.':
+                image.putpixel((x, y), (*bytes.fromhex(palette[char]), 255))
+    save(image, 'item/' + name + '.png')
 
-for name, color, light in [('absorber', '#16b8cf', '#9af5ee'), ('exporter', OUTPUT, HIGHLIGHT)]:
+
+# One common steel shell keeps the three machines recognizable from their sides.
+def shell():
+    image = Image.new('RGB', (SIZE, SIZE), DARK)
+    pen = ImageDraw.Draw(image)
+    pen.rectangle((1, 1, 14, 14), fill=METAL)
+    pen.line((1, 14, 1, 1, 14, 1), fill='#73818a')
+    pen.line((2, 14, 14, 14, 14, 2), fill='#3c4852')
+    for x, y in [(2, 2), (13, 2), (2, 13), (13, 13)]:
+        pen.point((x, y), fill=EDGE)
+    return image
+
+
+for name, color, light in [('absorber', CYAN, '#94e4e4'), ('exporter', OUTPUT, HIGHLIGHT)]:
     for face in ['front', 'side', 'top']:
-        im = Image.new('RGB', (32, 32), METAL)
-        d = ImageDraw.Draw(im)
-        d.rectangle((0, 0, 31, 31), outline=DARK, width=2)
-        d.line((2, 29, 2, 2, 29, 2), fill=EDGE, width=1)
-        d.line((3, 30, 30, 30, 30, 3), fill='#18232e', width=2)
-        for x, y in [(4, 4), (26, 4), (4, 26), (26, 26)]:
-            d.rectangle((x, y, x+1, y+1), fill='#9aaab3')
+        image = shell()
+        pen = ImageDraw.Draw(image)
         if face == 'front':
-            d.rectangle((6, 6, 25, 25), fill=DARK, outline=EDGE)
-            d.rectangle((8, 8, 23, 23), outline=color, width=2)
+            pen.rectangle((3, 3, 12, 12), fill=DARK, outline='#35444e')
+            pen.rectangle((4, 4, 11, 11), outline=color)
             if name == 'absorber':
-                for yy in [12, 16, 20]:
-                    d.line((11, yy, 20, yy), fill='#397c8f')
-                d.polygon([(3, 13), (7, 16), (3, 19)], fill=light)
-                d.polygon([(28, 13), (24, 16), (28, 19)], fill=light)
-                d.rectangle((14, 14, 17, 17), fill=light)
+                for y in [6, 8, 10]:
+                    pen.line((6, y, 9, y), fill='#4b8190')
+                pen.polygon([(2, 6), (4, 8), (2, 9)], fill=light)
+                pen.polygon([(13, 6), (11, 8), (13, 9)], fill=light)
             else:
-                d.polygon([(11, 13), (16, 13), (16, 10), (22, 16), (16, 22), (16, 18), (11, 18)], fill=light)
-            d.line((9, 27, 22, 27), fill=color)
+                pen.polygon([(5, 7), (8, 7), (8, 5), (11, 8), (8, 10), (8, 8), (5, 8)], fill=light)
+            pen.line((5, 13, 10, 13), fill=color)
         elif face == 'side':
-            for yy in range(9, 24, 4):
-                d.rectangle((8, yy, 22, yy+1), fill=DARK)
-                d.line((8, yy+2, 22, yy+2), fill=EDGE)
-            d.line((4, 9, 4, 22, 6, 24, 6, 27, 13, 27), fill=color)
-            d.rectangle((24, 8, 26, 11), fill=light)
+            for y in [5, 8, 11]:
+                pen.line((4, y, 11, y), fill=DARK)
+                pen.line((4, y + 1, 11, y + 1), fill='#697780')
+            pen.line((2, 5, 2, 10, 4, 12), fill=color)
+            pen.point((12, 4), fill=light)
         else:
-            d.polygon([(10, 7), (21, 7), (25, 11), (25, 21), (21, 25), (10, 25), (6, 21), (6, 11)], fill=DARK, outline=EDGE)
-            d.rectangle((10, 11, 21, 20), outline=color, width=2)
-            d.line((13, 14, 18, 14, 18, 17, 13, 17), fill=light)
-            d.line((15, 3, 15, 6), fill=color)
-            d.line((15, 26, 15, 29), fill=color)
-        save(im, 'block/%s_%s.png' % (name, face))
+            pen.polygon([(5, 3), (10, 3), (12, 5), (12, 10), (10, 12), (5, 12), (3, 10), (3, 5)],
+                        fill=DARK, outline=EDGE)
+            pen.rectangle((5, 5, 10, 10), outline=color)
+            pen.line((7, 7, 8, 7, 8, 8), fill=light)
+        save(image, 'block/' + name + '_' + face + '.png')
 
-im = Image.new('RGBA', (32, 32))
-d = ImageDraw.Draw(im)
-d.polygon([(10, 2), (21, 2), (29, 10), (29, 21), (21, 29), (10, 29), (2, 21), (2, 10)], fill=DARK, outline='#859ca9', width=2)
-d.polygon([(11, 5), (20, 5), (26, 11), (26, 20), (20, 26), (11, 26), (5, 20), (5, 11)], fill=METAL, outline='#21a6c4', width=2)
-d.polygon([(15, 8), (23, 15), (15, 23), (8, 15)], fill='#076885', outline='#71ebef', width=2)
-d.polygon([(15, 11), (19, 15), (15, 19), (12, 15)], fill='#d7ffff')
-for box in [(12, 3, 18, 4), (12, 27, 18, 28), (3, 12, 4, 18), (27, 12, 28, 18)]:
-    d.rectangle(box, fill='#a2ebed')
-save(im, 'item/network_core.png')
+# Blank glass and an unmarked metal lid; the live readout is in the monitor UI.
+image = shell()
+pen = ImageDraw.Draw(image)
+pen.rectangle((1, 2, 14, 13), fill='#8a9699')
+pen.rectangle((2, 3, 13, 12), fill='#18232a')
+pen.rectangle((3, 4, 12, 11), fill='#263941')
+pen.rectangle((3, 4, 12, 5), fill='#2e4149')
+pen.line((3, 4, 10, 4), fill='#3c5057')
+save(image, 'block/flow_monitor_front.png')
+save(shell(), 'block/flow_monitor_top.png')
 
-# Recessed amber CRT, with a stepped signal trace and two bezel controls.
-im = Image.new('RGB', (32, 32), DARK)
-d = ImageDraw.Draw(im)
-d.rectangle((1, 1, 30, 30), fill=METAL, outline=EDGE)
-d.rectangle((3, 4, 28, 24), fill='#171813', outline='#89918a')
-d.rectangle((5, 6, 26, 22), fill='#24291d', outline='#4d4829')
-for y in range(8, 22, 4):
-    d.line((6, y, 25, y), fill='#343828')
-d.line([(6,16),(11,16),(13,12),(15,18),(18,10),(20,14),(25,14)], fill=OUTPUT, width=2)
-d.line((6,8,14,8),fill='#677052')
-d.rectangle((6,26,17,27),fill=DARK)
-d.rectangle((21,26,24,27),fill=OUTPUT)
-d.point((26,26),fill=HIGHLIGHT)
-save(im,'block/flow_monitor_front.png')
+# Same pixel footprint, pose, and eye positions as the vanilla totem.
+item('network_totem', """
+................
+.....BBBBBB.....
+....BGGGGGGB....
+....AGIIHHGA....
+....AFFHGFFA....
+....AIeFFIeA....
+....AecIHecA....
+....ADFHGFDA....
+.BBBBADGGDABBBB.
+.BGFAGFttFDADFA.
+..AABHtsutFBAA..
+....BGFttFDA....
+....ABBBBBBA....
+.....AFDDDA.....
+.....AFDDFA.....
+......AAAA......
+""", {
+    'A': '29363f', 'B': '414e57', 'D': '63717a', 'F': '89959b',
+    'G': 'a6afb1', 'H': 'bbc2c2', 'I': 'dae0dc',
+    'c': 'e37726', 'e': 'ffb34f', 't': '188eaa', 's': '94f3ef', 'u': '22bbce',
+})
 
-# Guardian silhouette with raised arms, an etched brow and an exporter power cell.
-im = Image.new('RGBA',(32,32))
-d = ImageDraw.Draw(im)
-d.polygon([(2,12),(5,11),(10,15),(12,13),(20,13),(22,15),(27,11),(30,12),(28,19),(22,22),(21,28),(18,30),(14,30),(11,28),(10,22),(4,19)],fill='#a75421',outline=DARK,width=2)
-d.polygon([(4,13),(9,16),(10,19),(6,17)],fill=HIGHLIGHT)
-d.polygon([(28,13),(23,16),(22,19),(26,17)],fill=HIGHLIGHT)
-d.rectangle((10,3,21,15),fill=OUTPUT,outline=DARK,width=2)
-d.rectangle((12,5,19,6),fill=HIGHLIGHT)
-d.rectangle((12,9,14,10),fill=DARK)
-d.rectangle((17,9,19,10),fill=DARK)
-d.rectangle((15,10,16,13),fill=HIGHLIGHT)
-d.polygon([(16,16),(21,20),(16,26),(11,20)],fill=METAL,outline=OUTPUT)
-d.rectangle((15,19,17,21),fill=HIGHLIGHT)
-save(im,'item/network_totem.png')
+# Eye-of-ender sized orb; a cool metal rim surrounds a luminous cyan iris.
+item('network_core', """
+................
+................
+.......DCC......
+.....DDEEECC....
+....DEGGGGGDC...
+...CEGLKIHGGDC..
+...CGLKJCFHGGB..
+..CDGKJCACFHGDB.
+..CDHHICACFHGDB.
+..CDGHFCACIHHDB.
+...CEGHICJHEGB..
+...CDEGHFHEHDB..
+....BDEEEEGDB...
+.....BBDDDBB....
+.......BBB......
+................
+""", {
+    'A': '103646', 'B': '253039', 'C': '384b56', 'D': '61737e', 'E': '8a999f',
+    'F': '15869d', 'G': '158197', 'H': '22bbce', 'I': '36c8d1', 'J': '73dedd',
+    'K': '94f3ef', 'L': 'defaf2',
+})
 
-im = Image.new('RGBA',(32,32))
-d = ImageDraw.Draw(im)
-for x,y in [(14,5),(19,3),(24,6)]:
-    d.line((x,y,x-6,y+15),fill='#c19865',width=2)
-    d.polygon([(x-2,y+1),(x,y-2),(x+2,y-1),(x+1,y+3),(x-2,y+5)],fill=HIGHLIGHT,outline='#9d592e')
-d.polygon([(10,10),(25,15),(18,29),(12,31),(5,27),(5,23)],fill=METAL,outline=DARK,width=2)
-d.polygon([(10,10),(25,15),(24,18),(9,13)],fill=OUTPUT,outline='#683e29')
-d.line((9,11,23,16),fill=HIGHLIGHT)
-d.polygon([(7,20),(20,17),(19,20),(6,24)],fill='#b86730')
-d.line((7,24,15,28,18,27),fill=OUTPUT,width=2)
-d.rectangle((12,19,15,21),fill=HIGHLIGHT,outline='#6b4025')
-save(im,'item/network_quiver.png')
+# Keep the tilted case, three fletchings, angled strap, and exporter-orange binding.
+item('network_quiver', """
+.........w......
+.........fW.....
+......wf.s..w...
+......fw.s.fW...
+......s..s.fs...
+.....OO..s.s....
+....dhoOOd.s....
+....dbbhoOOod...
+...dmbbbbhOod...
+...dmbbBOobd....
+...dmBohbbd.....
+..dBoohmbbd.....
+..dobmmmbd......
+..ddoobbbd......
+....dboOd.......
+.....ddd........
+""", {
+    'd': '2e302f', 'b': '4b5153', 'm': '667071', 'h': '794b31', 'B': '99613e',
+    'o': 'ba743f', 'O': 'ee9b48', 's': '9f794e',
+    'w': 'c5bda5', 'W': '827d70', 'f': 'ece6d4',
+})
 
 # Wheel layers share the hit-test radii used by QuiverScreen (96 and 47 GUI pixels).
 

@@ -1,7 +1,7 @@
 {
   "parent": "minecraft:block/orientable",
   "textures": {
-    "top": "projection_network:block/exporter_top",
+    "top": "projection_network:block/flow_monitor_top",
     "front": "projection_network:block/flow_monitor_front",
     "side": "projection_network:block/exporter_side"
   }

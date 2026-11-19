@@ -72,6 +72,6 @@ Fabric API与26.3类签名通过已安装对应版本JAR、Gradle依赖和javap�
 
 机器配置写入方块实体ValueOutput/ValueInput；旧存档默认启用、范围4、每轮64，加载时范围限制在1..8、数量限制在1..64。改变方向写入原版BlockState。过滤由服务器读取真实背包槽位生成精确组件键，客户端不提交物品键，也不消费过滤模板物品。会话在关闭、断连或停服时清除，超过60秒无请求失效。
 
-创造分类使用FabricCreativeModeTab，收录三个当前物品。JSON模型关联工程自制32×32像素贴图，方块图标使用同一模型；资源定义由tools/Generate-Resources.ps1重建，像素画由tools/Generate-Art.py（Python和Pillow）重建。没有使用第三方图标或付费图片生成服务。
+创造分类使用FabricCreativeModeTab，收录六种方块和物品。1.1.2 的 JSON 模型关联 16×16 像素贴图，方块图标使用同一模型；资源定义由tools/Generate-Resources.ps1重建，像素画由tools/Generate-Art.py（Python和Pillow）重建。没有使用第三方图标或付费图片生成服务。
 
 仓库面板184×304，底部结束于快捷栏下方。成功存取结果和网络编号不再绘制，重复相同错误不会持续刷聊天；服务器暂停保护仍有效。恢复说明参见RECOVERY.md。

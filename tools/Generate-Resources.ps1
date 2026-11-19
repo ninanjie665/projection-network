@@ -38,7 +38,7 @@ foreach ($name in ($itemNames + $blockNames)) {
 }
 foreach ($name in $blockNames) {
     $case = if ($name -eq 'flow_monitor') {'exporter'} else {$name}
-    Write-Json "assets/projection_network/models/block/$name.json" @{parent='minecraft:block/orientable';textures=@{top="projection_network:block/${case}_top";front="projection_network:block/${name}_front";side="projection_network:block/${case}_side"}}
+    Write-Json "assets/projection_network/models/block/$name.json" @{parent='minecraft:block/orientable';textures=@{top="projection_network:block/${name}_top";front="projection_network:block/${name}_front";side="projection_network:block/${case}_side"}}
     Write-Json "assets/projection_network/blockstates/$name.json" @{variants=@{
         'facing=north'=@{model="projection_network:block/$name"}
         'facing=east'=@{model="projection_network:block/$name";y=90}
