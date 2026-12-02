@@ -67,6 +67,8 @@ public final class ProjectionNetwork implements ModInitializer {
         dev.projectionnetwork.gear.GearProtocol.register();
         Protocol.register();
         MachineProtocol.register();
+        dev.projectionnetwork.network.MaterialListProtocol.register();
+        dev.projectionnetwork.placement.PlacementProtocol.register();
         ServerLifecycleEvents.SERVER_STARTED.register(NetworkRepository::get);
         net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.JOIN.register((handler,sender,server)->{
             var repository=NetworkRepository.get(server);

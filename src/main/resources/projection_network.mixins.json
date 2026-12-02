@@ -1,6 +1,7 @@
 {
   "required": true,
   "package": "dev.projectionnetwork.mixin",
+  "plugin": "dev.projectionnetwork.mixin.PlacementMixinPlugin",
   "compatibilityLevel": "JAVA_25",
   "mixins": [
     "TotemMixin",
@@ -9,6 +10,7 @@
     "CrossbowLoadMixin",
     "DrawMixin"
   ],
+  "client": ["LitematicaEasyPlaceMixin", "LitematicaPrinterMixin", "PrinterSupplyMixin", "MaterialRowMixin"],
   "injectors": {
     "defaultRequire": 1
   }

@@ -35,7 +35,7 @@ public final class InventoryService {
                 var existing=tx.count(d.key).min(wanted);if(existing.signum()>0)tx.remove(d.key,existing);
                 var missing=wanted.subtract(existing);
                 if(missing.signum()>0){
-                    if(crafter==null)crafter=new dev.projectionnetwork.crafting.CraftingService(player.level());
+                    if(crafter==null){crafter=new dev.projectionnetwork.crafting.CraftingService(player.level());crafter.beginBudget();}
                     if(d.grid.isEmpty())crafter.ensureAvailable(tx,d.key,missing,d.recipe);
                     else crafter.ensureGridAvailable(tx,d.grid,d.key,missing);
                     if(!tx.remove(d.key,missing))throw new IllegalStateException("合成产物不足，未提交");autoFilled++;

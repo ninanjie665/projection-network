@@ -13,14 +13,29 @@ public final class CraftingService {
     public record RecipeView(String id, CraftingRecipe recipe, ItemStack output, int width, int height, List<Optional<Ingredient>> slots) {}
     public record Result(int crafts, int output, String message) {}
     private final ServerLevel level;
-    private final List<RecipeView> recipes = new ArrayList<>();
+    private record Catalog(Collection<RecipeHolder<?>> source, List<RecipeView> entries) {}
+    private static final Map<ServerLevel,Catalog> catalogs = new WeakHashMap<>();
+    private final List<RecipeView> recipes;
+    private final Map<String,ItemStack> decoded = new HashMap<>();
     private int nodes;
-    private long deadline;
+    private long deadline = System.nanoTime() + 100_000_000L;
     private String shortage = "没有可用配方";
 
     public CraftingService(ServerLevel level) {
         this.level = level;
-        for (var holder : level.getServer().getRecipeManager().getRecipes()) {
+        var source = level.getServer().getRecipeManager().getRecipes();
+        synchronized (catalogs) {
+            var catalog = catalogs.get(level);
+            if (catalog == null || catalog.source() != source) {
+                catalog = new Catalog(source, buildCatalog(level, source));
+                catalogs.put(level, catalog);
+            }
+            recipes = catalog.entries();
+        }
+    }
+    private static List<RecipeView> buildCatalog(ServerLevel level, Collection<RecipeHolder<?>> source) {
+        var recipes = new ArrayList<RecipeView>();
+        for (var holder : source) {
             if (!(holder.value() instanceof CraftingRecipe recipe)) continue;
             if (recipe.placementInfo().isImpossibleToPlace()) continue;
             List<Optional<Ingredient>> slots;
@@ -43,11 +58,16 @@ public final class CraftingService {
             if (!output.isEmpty()) recipes.add(new RecipeView(holder.id().identifier().toString(), recipe, output, width, height, slots));
         }
         recipes.sort(Comparator.comparing(RecipeView::id));
+        return List.copyOf(recipes);
     }
-    public List<RecipeView> recipes() { return List.copyOf(recipes); }
+    public List<RecipeView> recipes() { return recipes; }
+    /** Start one planning budget for a multi-target operation. Repeated ensure calls share it. */
+    public void beginBudget() { nodes = 0; deadline = System.nanoTime() + 100_000_000L; }
+    private ItemStack prototype(String key) {
+        return decoded.computeIfAbsent(key, k -> ItemKeys.decode(k,level.registryAccess()));
+    }
     /** Fill a requested stock shortfall inside the caller's delivery transaction. */
     public void ensureAvailable(Ledger<String>.Transaction tx,String key,BigInteger wanted,String preferredRecipe) {
-        nodes=0;deadline=System.nanoTime()+100_000_000L;
         ensure(tx,key,wanted,preferredRecipe);
     }
     private void ensure(Ledger<String>.Transaction tx,String key,BigInteger wanted,String preferredRecipe) {
@@ -70,7 +90,6 @@ public final class CraftingService {
     }
     /** Exact manual grid handles component-dependent special recipes; output is still authoritative. */
     public void ensureGridAvailable(Ledger<String>.Transaction tx,List<String> keys,String outputKey,BigInteger wanted) {
-        nodes=0;deadline=System.nanoTime()+100_000_000L;
         if(keys.size()!=9)throw new IllegalArgumentException("工作台需要9格");
         var grid=keys.stream().map(k->k.isEmpty()?ItemStack.EMPTY:ItemKeys.decode(k,level.registryAccess()).copyWithCount(1)).toList();
         var input=CraftingInput.of(3,3,grid);
@@ -105,7 +124,7 @@ public final class CraftingService {
             var recipe=recipes.stream().filter(r->r.id.equals(entry.getKey())).findFirst().orElseThrow(()->new IllegalArgumentException("配方不存在、已变化或需要特殊工作台输入"));
             jobs.put(recipe,count);
         }
-        nodes = 0; deadline = System.nanoTime() + 100_000_000L;
+        beginBudget();
         int completed = 0; int output = 0;
         try (var tx = network.inventory().begin()) {
             for(var job:jobs.entrySet()) for (int i = 0; i < job.getValue(); i++) {
@@ -119,7 +138,7 @@ public final class CraftingService {
         }
         return new Result(completed, output, (preview ? "规划可行（尚未扣除）：" : "已提交：") + completed + " 次，产物 " + output + " 件");
     }
-    void beginTemplatePlan(){nodes=0;deadline=System.nanoTime()+100_000_000L;}
+    void beginTemplatePlan(){beginBudget();}
     String reserveIngredient(Ledger<String>.Transaction tx,Ingredient ingredient){
         for(String key:tx.keys())if(ingredient.test(ItemKeys.decode(key,level.registryAccess()))&&tx.remove(key,BigInteger.ONE))return key;
         if(tx.keys().isEmpty())return "";
@@ -167,7 +186,7 @@ public final class CraftingService {
         var ingredient = optional.get();
         var before = tx.checkpoint();
         for (String key : tx.keys()) {
-            var stack = ItemKeys.decode(key, level.registryAccess());
+            var stack = prototype(key);
             if (!ingredient.test(stack)) continue;
             tx.remove(key, BigInteger.ONE); grid.add(stack.copyWithCount(1));
             if (fill(recipe, slot + 1, grid, tx, active, recursive, depth)) { grid.removeLast(); return true; }
@@ -178,7 +197,7 @@ public final class CraftingService {
             if (make(candidate, tx, active, true, depth + 1)) {
                 // Select the actual produced component variant, not the catalog's example.
                 for (String key : tx.keys()) {
-                    var stack = ItemKeys.decode(key, level.registryAccess());
+                    var stack = prototype(key);
                     if (!ingredient.test(stack) || tx.count(key).compareTo(before.getOrDefault(key, BigInteger.ZERO)) <= 0) continue;
                     var produced = tx.checkpoint(); tx.remove(key, BigInteger.ONE); grid.add(stack.copyWithCount(1));
                     if (fill(recipe, slot + 1, grid, tx, active, true, depth)) { grid.removeLast(); return true; }

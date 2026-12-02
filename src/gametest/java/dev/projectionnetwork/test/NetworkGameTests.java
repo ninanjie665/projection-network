@@ -85,6 +85,31 @@ public class NetworkGameTests {
         GridCraftingService.craft(level,NetworkRepository.get(level.getServer()),n,grid,1,false);
         check(n.inventory().count(ItemKeys.of(new ItemStack(Items.SPRUCE_PLANKS),level.registryAccess())).signum()==0,"Craft did not debit chosen alternative");helper.succeed();
     }
+    @GameTest public void schematicMaterialsShareStockAndPlacementRefundsIngredients(GameTestHelper helper){
+        var level=helper.getLevel();
+        var player=helper.makeMockServerPlayerInLevel();
+        var network=NetworkRepository.get(level.getServer()).createOrBind(player.getUUID());
+        add(helper,network,Items.HOPPER,3);
+        add(helper,network,Items.CHEST,5);
+        add(helper,network,Items.IRON_INGOT,25);
+        var before=network.inventory().snapshot();
+        String hopper=ItemKeys.of(new ItemStack(Items.HOPPER),level.registryAccess());
+        String ironBlock=ItemKeys.of(new ItemStack(Items.IRON_BLOCK),level.registryAccess());
+        var needs=new LinkedHashMap<String,Integer>();
+        needs.put(hopper,12);
+        needs.put(ironBlock,3);
+        var plan=dev.projectionnetwork.crafting.MaterialBudget.plan(level,network,needs);
+        check(plan.get(hopper).stocked()==3 && plan.get(hopper).craftable()==5,"Expected 3 stocked and 5 craftable hoppers: "+plan);
+        check(plan.get(ironBlock).craftable()==0,"Shared iron counted twice");
+        check(network.inventory().snapshot().equals(before),"Preview altered stock");
+        for(int i=0;i<3;i++)dev.projectionnetwork.placement.PlacementDebit.take(player,hopper).finish();
+        var ingredients=network.inventory().snapshot();
+        dev.projectionnetwork.placement.PlacementDebit.take(player,hopper).refund();
+        check(network.inventory().snapshot().equals(ingredients),"Rejected hopper did not refund raw ingredients");
+        for(int i=0;i<5;i++)dev.projectionnetwork.placement.PlacementDebit.take(player,hopper).finish();
+        check(dev.projectionnetwork.placement.PlacementDebit.take(player,hopper)==null,"Ninth hopper should be unavailable");
+        helper.succeed();
+    }
     @GameTest public void partialRecursiveTemplate(GameTestHelper helper){
         var level=helper.getLevel();var network=fresh(helper);
         add(helper,network,Items.IRON_INGOT,1);

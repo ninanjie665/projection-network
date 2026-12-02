@@ -37,6 +37,7 @@ public class NetworkClientTest implements FabricClientGameTest {
         return context.computeOnClient(mc->{var rows=(List<?>)field(mc.gui.screen(),"rows");if(rows.isEmpty())throw new IllegalStateException("UI has no server rows");return (ItemStack)field(rows.getFirst(),"stack");});
     }
     @Override public void runTest(ClientGameTestContext context){
+        if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("litematica")) ProjectionCompatTest.verify(context);
         net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave savedWorld;
         final java.util.UUID[] networkId=new java.util.UUID[1];
         final net.minecraft.core.BlockPos[] persistedMachine=new net.minecraft.core.BlockPos[1];
@@ -304,5 +305,3 @@ public class NetworkClientTest implements FabricClientGameTest {
         }catch(java.io.IOException e){throw new IllegalStateException("Recovery regression fixture failed",e);}
     }
 }
-
-

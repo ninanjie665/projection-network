@@ -16,6 +16,7 @@ public final class ProjectionClient implements ClientModInitializer {
     private static String totemCount="0";
     private static String watch="",received="",arrows="0";
     @Override public void onInitializeClient() {
+        if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("litematica")) MaterialListClient.initialize();
         var category=KeyMapping.Category.register(ProjectionNetwork.id("keys"));
         var monitor=KeyMappingHelper.registerKeyMapping(new KeyMapping("key.projection_network.monitor",InputConstants.KEY_J,category));
         var key = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.projection_network.open", InputConstants.KEY_N, category));
